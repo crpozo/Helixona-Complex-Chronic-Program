@@ -66,7 +66,7 @@ export default function MemberDetail() {
                 <div className="sm:col-span-2"><Field label="New status" required><select className="input" value={next} onChange={(e) => pickStatus(e.target.value)}><option value="">Select…</option>{membershipStatuses.filter((x) => x !== status).map((x) => <option key={x}>{x}</option>)}</select></Field></div>
                 <Field label="Start date" required><input type="date" className="input" value={start} onChange={(e) => { setStart(e.target.value); if (next.startsWith('Active · 9')) setEnd(autoEnd(e.target.value)) }} /></Field>
                 <Field label="End date" required={next.startsWith('Active · 9') || next === 'Paused'} hint={next.startsWith('Active · 9') ? 'Nine months after the start date.' : next === 'Paused' ? 'When the pause ends.' : /month-to-month|Maintenance/.test(next) ? 'Leave empty: continues until changed.' : undefined}><input type="date" className="input" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></Field>
-                <div className="sm:col-span-2"><Field label="Reason code" required><select className="input" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select…</option><option>ACT-01 · Agreement signed and first payment received</option><option>CON-01 · Physician and patient agree to continue</option><option>PAU-01 · Travel</option><option>PAU-02 · Clinical need</option><option>MNT-01 · Transition to maintenance</option><option>GRA-01 · Goals reached</option><option>WDR-01 · Patient choice</option><option>DIS-01 · Helixona decision</option></select></Field></div>
+                <div className="sm:col-span-2"><Field label="Reason code" required><select className="input" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select…</option><option>ACT-01 · Agreement signed and first payment received</option><option>CON-01 · Physician approved the patient to continue · patient agrees in the app</option><option>PAU-01 · Travel</option><option>PAU-02 · Clinical need</option><option>MNT-01 · Transition to maintenance</option><option>GRA-01 · Goals reached</option><option>WDR-01 · Patient choice</option><option>DIS-01 · Helixona decision</option></select></Field></div>
                 <div className="sm:col-span-2"><Field label="Notes"><textarea rows={2} className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field></div>
               </div>
               {next && <div className="mt-4"><Notice tone={/Discharged|Withdrawn|Graduated/.test(next) ? 'warn' : 'teal'} title={`What “${next}” does`}>{effects(next)}</Notice></div>}
@@ -98,7 +98,7 @@ export default function MemberDetail() {
           <Card title="Journey"><JourneyStrip status={status} patientId={m.id} /></Card>
           <Card title="Links">
             <Row label="Intake / chart prep">{p ? <a className="text-teal-700 underline" href={`#/staff/patients/${m.id}`}>Open record</a> : '—'}</Row>
-            <Row label="Payments"><a className="text-teal-700 underline" href="#/staff/payments">Payment history</a></Row>
+            <Row label="Payments"><a className="text-teal-700 underline" href={`#/staff/payments?patient=${m.id}`}>Payment history</a></Row>
             <Row label="Surveys & alerts"><a className="text-teal-700 underline" href={`#/staff/alerts/patient/${m.id}`}>Longitudinal view</a></Row>
           </Card>
         </div>

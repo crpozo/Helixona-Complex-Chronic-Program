@@ -46,7 +46,7 @@ export function addNote(patientId: string, category: NoteCategory, text: string)
 }
 
 /* ---------------- Status changes ---------------- */
-const statusOverride: Record<string, string> = {}
+const statusOverride: Record<string, string> = { 'P-0041': 'Waiting for membership approval' }
 const extraHistory: Record<string, { actor: string; when: string; action: string; reason?: string }[]> = {}
 export const statusOf = <T extends { id: string; status: string }>(p: T) => statusOverride[p.id] ?? p.status
 export const addedHistory = (id: string) => extraHistory[id] ?? []
@@ -68,7 +68,7 @@ export function notify(message: string) { toast = message; emit(); clearTimeout(
 /* ---------------- Status order ---------------- */
 /** Every status in the order a person moves through it. Dropdowns and filters list statuses in this order. */
 export const journeyOrder = ['Inquiry received', 'Advisor outreach', 'Advisor interview completed', 'Insurance benefits review', 'Admissions review', 'Pending information', 'Waitlist',
-  'Accepted for A&P', 'A&P scheduled', 'A&P in progress', 'A&P complete', 'Program offered', 'Contract pending', 'Payment pending',
+  'Accepted for A&P', 'A&P scheduled', 'A&P in progress', 'A&P complete', 'Waiting for membership approval', 'Not ready for membership', 'Program offered', 'Contract pending', 'Payment pending',
   'Active member', 'Active · 9-month program', 'Active · month-to-month program', 'Temporarily paused', 'Paused', 'Month 9 review', 'Continued active care', 'Maintenance', 'Graduated',
   'Program not offered', 'Patient declined', 'Patient fell off', 'Denied', 'Withdrawn', 'Discharged']
 export const inJourneyOrder = (list: string[]) => [...new Set(list)].sort((a, b) => { const i = journeyOrder.indexOf(a), j = journeyOrder.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) })
@@ -162,15 +162,15 @@ export function bookInterview(inquiryId: string, date: string, time: string, boo
 
 /* ---------------- Inquiry communication notes and reminders ---------------- */
 export interface InquiryNote { id: string; inquiryId: string; kind: string; text: string; status: string; author: string; when: string }
-export interface Task { id: string; title: string; due: string; about: string; link: string; owner: string; done: boolean; created: string }
+export interface Task { id: string; title: string; due: string; time?: string; about: string; link: string; owner: string; done: boolean; created: string }
 export const noteKinds = ['Call', 'Email', 'Text message', 'In person', 'Note']
 let inquiryNotes: InquiryNote[] = [
   { id: 'IN-2', inquiryId: 'INQ-2210', kind: 'Email', text: 'Sent the greeting email and the list of documents we need.', status: 'Lead received', author: 'Ana', when: 'Oct 7, 2026 · 9:15 AM' },
   { id: 'IN-1', inquiryId: 'INQ-2210', kind: 'Call', text: 'Called, no answer. Left a voicemail with the office number.', status: 'Lead received', author: 'Ana', when: 'Oct 7, 2026 · 8:40 AM' },
 ]
 let tasks: Task[] = [
-  { id: 'T-1', title: 'Call back about the insurance plan document', due: '2026-10-12', about: 'Hannah Bergström', link: '/staff/inquiries/INQ-2210', owner: 'Ana', done: false, created: 'Oct 7, 2026 · 9:16 AM' },
-  { id: 'T-2', title: 'Confirm interview time by text', due: '2026-10-10', about: 'Jordan Blake', link: '/staff/inquiries/INQ-2207', owner: 'Ana', done: false, created: 'Oct 6, 2026 · 4:20 PM' },
+  { id: 'T-1', title: 'Call back about the insurance plan document', due: '2026-10-12', time: '14:00', about: 'Hannah Bergström', link: '/staff/inquiries/INQ-2210', owner: 'Ana', done: false, created: 'Oct 7, 2026 · 9:16 AM' },
+  { id: 'T-2', title: 'Confirm interview time by text', due: '2026-10-10', time: '09:30', about: 'Jordan Blake', link: '/staff/inquiries/INQ-2207', owner: 'Ana', done: false, created: 'Oct 6, 2026 · 4:20 PM' },
 ]
 export const notesForInquiry = (id: string) => inquiryNotes.filter((x) => x.inquiryId === id)
 export function addInquiryNote(note: Omit<InquiryNote, 'id' | 'author' | 'when'>) { inquiryNotes = [{ ...note, id: `IN-${Date.now()}`, author: currentUser().name, when: nowStamp() }, ...inquiryNotes]; emit() }
@@ -196,3 +196,13 @@ export function setCycleState(patientId: string, v: 'unset' | 'tracking' | 'none
 export const periodsFor = (patientId: string) => periods.filter((p) => p.patientId === patientId).sort((a, b) => b.start.localeCompare(a.start))
 export function addPeriod(patientId: string, p: Omit<Period, 'id' | 'patientId' | 'recorded'>) { periods = [{ ...p, id: `PD-${Date.now()}`, patientId, recorded: nowStamp().split(' · ')[0] }, ...periods]; emit() }
 export function patchPeriod(id: string, patch: Partial<Period>) { periods = periods.map((p) => (p.id === id ? { ...p, ...patch } : p)); emit() }
+
+/* ---------------- Membership approval (physician only) ---------------- */
+export const approvalOptions = ['Approved for any membership', 'Approved for month-to-month', 'Not ready for membership'] as const
+const approvals: Record<string, { decision: string; by: string; when: string }> = {}
+export const approvalOf = (patientId: string) => approvals[patientId]
+export const awaitingApproval = (status: string) => status === 'A&P complete' || status === 'Waiting for membership approval'
+export function approveMembership(patientId: string, decision: (typeof approvalOptions)[number]) {
+  approvals[patientId] = { decision, by: currentUser().name, when: nowStamp() }
+  changeStatus(patientId, decision === 'Not ready for membership' ? 'Not ready for membership' : 'Program offered', decision)
+}

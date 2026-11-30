@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertOctagon, Bookmark, FileText, Phone, RotateCw, Search, Users, X } from 'lucide-react'
 import { AuditList, Card, Field, Notice, PageHeader, Pill, QueueTable, Row, Tabs, ToConfirm, toneFor, type Column, type Tone } from '../../../components/ui'
 import { MetricBoard } from '../../../components/MetricBoard'
@@ -18,9 +18,11 @@ const iso = (d: string) => new Date(Date.parse(d)).toISOString().slice(0, 10)
 export default function FailedPayments() {
   const nav = useNavigate()
   const me = currentUser()
-  const [tab, setTab] = useState('queue')
-  const [sel, setSel] = useState<Payment | null>(null)
-  const [f, setF] = useState<Filters>(blank)
+  const [sp] = useSearchParams()
+  const who = sp.get('patient')
+  const [tab, setTab] = useState(who ? 'all' : 'queue')
+  const [sel, setSel] = useState<Payment | null>(who ? payments.find((p) => p.patientId === who) ?? null : null)
+  const [f, setF] = useState<Filters>(who ? { ...blank, q: nameOf(who) } : blank)
   const [receipt, setReceipt] = useState<Payment | null>(null)
   const [done, setDone] = useState<Record<string, Payment['status']>>({})
   const viewsKey = `hlx-pay-views:${me.role}`

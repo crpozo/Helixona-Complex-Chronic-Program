@@ -9,6 +9,8 @@ import IntakeReviewPanel from './IntakeReviewPanel'
 import CommunicationLog from './CommunicationLog'
 import { PlanBody } from '../../plan/patient/PlanOfCare'
 import { planVersions } from '../../../mock/planOfCare'
+import PlanEntry from '../../plan/staff/PlanEntry'
+import { ordersFor, visitsFor } from '../../../mock/visits'
 import HealthStory from './HealthStory'
 import { ChartPrepPanel } from './ChartPrepDetail'
 import { NoteRow, NotesPanel } from '../../../components/NotesPanel'
@@ -16,9 +18,9 @@ import { Avatar } from '../../../components/Avatar'
 import { ageOf, demographicsFor } from '../../../mock/demographics'
 import { ScoresPanel } from '../../surveys/staff/PatientLongitudinal'
 import { alerts, bookings, levelTone } from '../../../mock/program'
-import { addedHistory, changeStatus, currentUser, inJourneyOrder, latestNote, notesFor, notify, patientOwner, patientProgram, setProgram, statusOf, takePatient, useStore } from '../../../mock/store'
+import { approvalOf, approvalOptions, approveMembership, awaitingApproval, addedHistory, changeStatus, currentUser, inJourneyOrder, latestNote, notesFor, notify, patientOwner, patientProgram, setProgram, statusOf, takePatient, useStore } from '../../../mock/store'
 
-const admissionStatuses = ['Pending information', 'Accepted for A&P', 'A&P scheduled', 'A&P in progress', 'A&P complete']
+const admissionStatuses = ['Pending information', 'Accepted for A&P', 'A&P scheduled', 'A&P in progress', 'A&P complete', 'Waiting for membership approval']
 /** What the system does when a status is recorded (from the clinic's status sheet). */
 const programs: Record<string, string[]> = {
   '9-month program': ['Send the contract and payment setup for the program', 'Create a flag in eCW with the program and its end date'],
@@ -68,10 +70,17 @@ export default function PatientDetail() {
         </div>
         <button className="btn-primary" onClick={() => setUpdating(true)}>Update status</button>
       </div>
+      {awaitingApproval(status) && (['physician', 'admin'].includes(currentUser().role)
+        ? <div className="card mb-5 flex flex-wrap items-center justify-between gap-3 border-teal-400 p-4">
+            <div><div className="text-[15px] font-semibold text-sand-900">Waiting for your membership approval</div><div className="text-sm text-sand-600">The A&P is complete. Your decision is recorded with your name and the time.</div></div>
+            <div className="flex flex-wrap gap-2">{approvalOptions.map((o) => <button key={o} className={o === 'Not ready for membership' ? 'btn-secondary' : 'btn-primary'} onClick={() => { approveMembership(p.id, o); notify(o === 'Not ready for membership' ? 'Recorded · not ready for membership' : `${o} · the advisor can now send the agreement`) }}>{o}</button>)}</div>
+          </div>
+        : <div className="mb-5 rounded-2xl bg-warn-100 px-4 py-3 text-sm text-warn-700">Waiting for the physician's membership approval. Only the physician can approve.</div>)}
+      {approvalOf(p.id) && <div className="mb-5 rounded-2xl bg-sand-100 px-4 py-3 text-sm text-sand-700"><strong className="text-sand-900">{approvalOf(p.id)!.decision}</strong> · {approvalOf(p.id)!.by} · {approvalOf(p.id)!.when}</div>}
       {updating && <UpdateStatus current={status} onClose={() => setUpdating(false)} onSave={(st, why, prog) => { changeStatus(p.id, st, prog ? `${prog} · ${why}` : why); if (prog) setProgram(p.id, prog); setUpdating(false); notify(prog ? `A&P complete · ${prog} · ${prog === 'À la carte' ? 'standard paperwork sent' : 'contract and payment sent, flag set in eCW'}` : `Status changed to ${st}`) }} />}
 
       <Tabs value={tab} onChange={setTab} tabs={[
-        { key: 'overview', label: 'Overview' }, { key: 'info', label: 'Information' }, { key: 'plan', label: 'Plan of care' }, { key: 'story', label: 'Health story' }, { key: 'invitation', label: 'Invitation' }, { key: 'interview', label: 'Interview' },
+        { key: 'overview', label: 'Overview' }, { key: 'info', label: 'Information' }, { key: 'plan', label: 'Plan of care' }, { key: 'visits', label: 'Visits' }, { key: 'orders', label: 'Orders' }, { key: 'story', label: 'Health story' }, { key: 'invitation', label: 'Invitation' }, { key: 'interview', label: 'Interview' },
         { key: 'admissions', label: 'Admission' }, { key: 'intake', label: 'Intake' }, { key: 'chart', label: 'Chart prep' },
         { key: 'notes', label: 'Notes', count: notesFor(p.id).length }, { key: 'scores', label: 'Data' }, { key: 'history', label: 'History' },
       ]} />
@@ -154,9 +163,20 @@ export default function PatientDetail() {
         <div className="xl:col-span-2"><Card title={`Plan of Care · version ${planVersions[0].version}`} subtitle={`Authorized by the provider · ${planVersions[0].date} · Step ${planVersions[0].stage} · lead actor ${planVersions[0].lead}`} actions={<button className="btn-secondary px-3 py-1.5 text-[11px]" onClick={() => window.print()}>Print or save as PDF</button>}><PlanBody v={planVersions[0]} /></Card></div>
         <Card title="What changed over time" subtitle="Newest first. Each version keeps the full plan as it was.">
           <ol className="space-y-4">{planVersions.map((v) => <li key={v.version} className="border-l-2 border-sand-300 pl-3"><div className="text-sm font-semibold text-sand-900">Version {v.version} · {v.date}</div><div className="text-xs text-sand-500">Provider · Step {v.stage} · lead actor {v.lead}</div><ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-sand-700">{v.changes.map((c) => <li key={c}>{c}</li>)}</ul><div className="mt-1 text-xs text-sand-500">Why: {v.why}</div></li>)}</ol>
-          <div className="mt-3"><ToConfirm>where the plan is written today (eCW or here) and who may edit it</ToConfirm></div>
+          <div className="mt-3"><ToConfirm>who may edit the plan and who authorizes each version</ToConfirm></div>
         </Card>
       </div>}
+      {tab === 'plan' && <div className="mt-5"><PlanEntry patientName={p.firstName} /></div>}
+      {tab === 'visits' && <Card title="Schedule of visits" subtitle="Sessions booked here and every appointment read from eCW." padded={false} actions={<Link to="/staff/calendar/new" className="btn-primary px-4 py-2">Schedule a treatment</Link>}>
+        <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="bg-sand-50 text-left">{['Date', 'Time', 'Visit', 'Room', 'With', 'Booked in', 'eCW', 'eCW appointment', 'Status'].map((h) => <th key={h} className="eyebrow whitespace-nowrap px-4 py-3">{h}</th>)}</tr></thead>
+          <tbody>{visitsFor(p.id).map((v) => <tr key={v.id} className="border-t border-sand-100 align-top"><td className="whitespace-nowrap px-4 py-3 font-medium text-sand-900">{v.date}</td><td className="whitespace-nowrap px-4 py-3">{v.time}</td><td className="px-4 py-3"><span className="font-medium text-sand-900">{v.what}</span>{v.note && <span className="block text-xs text-sand-500">{v.note}</span>}</td><td className="px-4 py-3 text-sand-700">{v.where}</td><td className="px-4 py-3 text-sand-700">{v.withWhom}</td><td className="whitespace-nowrap px-4 py-3 text-sand-700">{v.source === 'eCW' ? 'eCW' : 'This app'}</td><td className="px-4 py-3 text-[13px] text-sand-600">{v.ecw}</td><td className="whitespace-nowrap px-4 py-3 text-[13px] text-sand-600">{v.ecwNo}</td><td className="px-4 py-3"><Pill tone={v.status === 'Completed' ? 'ok' : v.status === 'Upcoming' ? 'teal' : v.status === 'Needs attention' || v.status === 'No-show' ? 'bad' : 'neutral'}>{v.status}</Pill></td></tr>)}</tbody></table></div>
+        <div className="px-5 py-3"><ToConfirm>which eCW appointment details to show (visit type, provider, copay) and how often the schedule is read</ToConfirm></div>
+      </Card>}
+      {tab === 'orders' && <Card title="Orders in eCW" subtitle="Read from eCW. Orders are written and changed in eCW; here they are shown with their documents." padded={false}>
+        <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-sm"><thead><tr className="bg-sand-50 text-left">{['Type', 'Order', 'Ordered', 'By', 'Status', 'Detail', 'Document'].map((h) => <th key={h} className="eyebrow whitespace-nowrap px-4 py-3">{h}</th>)}</tr></thead>
+          <tbody>{ordersFor(p.id).map((o) => <tr key={o.id} className="border-t border-sand-100 align-top"><td className="px-4 py-3"><Pill dot={false}>{o.kind}</Pill></td><td className="px-4 py-3 font-medium text-sand-900">{o.what}</td><td className="whitespace-nowrap px-4 py-3">{o.ordered}</td><td className="px-4 py-3 text-sand-700">{o.by}</td><td className="px-4 py-3"><Pill tone={o.status === 'Completed' || o.status === 'Results in' ? 'ok' : o.status === 'Scheduled' ? 'teal' : 'warn'}>{o.status}</Pill></td><td className="px-4 py-3 text-[13px] text-sand-600">{o.detail}</td><td className="px-4 py-3">{o.document ? <button className="text-left text-[13px] font-medium text-teal-700 underline" onClick={() => notify(`Opening ${o.document}`)}>{o.document}</button> : <span className="text-sand-400">—</span>}</td></tr>)}</tbody></table></div>
+        <div className="px-5 py-3"><ToConfirm>which order types to read from eCW and whether result documents are copied here or only linked</ToConfirm></div>
+      </Card>}
       {tab === 'story' && <HealthStory patient={p} />}
       {tab === 'invitation' && <InvitationTab p={p} />}
       {tab === 'interview' && <InterviewTab />}
@@ -190,9 +210,9 @@ function UpdateStatus({ current, onClose, onSave }: { current: string; onClose: 
           <Field label="New status" required><select className="input" value={st} onChange={(e) => setSt(e.target.value)}><option value="">Select…</option>{inJourneyOrder(admissionStatuses).filter((x) => x !== current).map((x) => <option key={x}>{x}</option>)}</select></Field>
           {needsProg && <Field label="Program after the A&P" required><div className="grid gap-2">{Object.keys(programs).map((k) => <button key={k} type="button" onClick={() => setProg(k)} aria-pressed={prog === k} className={`rounded-xl border px-3 py-2.5 text-left text-sm font-medium ${prog === k ? 'border-teal-500 bg-teal-50 text-sand-900' : 'border-sand-300 bg-white text-sand-700'}`}>{k}</button>)}</div></Field>}
           {triggers.length > 0 && <div className="rounded-xl bg-sand-100 px-3 py-2.5 text-sm text-sand-700"><div className="text-xs font-semibold uppercase tracking-[0.14em] text-sand-500">The system will</div><ul className="mt-1 list-disc space-y-0.5 pl-5">{triggers.map((t) => <li key={t}>{t}</li>)}</ul></div>}
-          <Field label="Reason" required><input className="input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why this change" /></Field>
+          <Field label="Note (optional)"><input className="input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Anything worth recording about this change" /></Field>
         </div>
-        <div className="mt-5 flex items-center justify-between gap-3"><span className="text-xs text-sand-500">Recorded as {currentUser().name} · now</span><div className="flex gap-2"><button onClick={onClose} className="btn-ghost">Cancel</button><button disabled={!st || !why.trim() || (needsProg && !prog)} onClick={() => onSave(st, why.trim(), needsProg ? prog : undefined)} className="btn-primary">Save status</button></div></div>
+        <div className="mt-5 flex items-center justify-between gap-3"><span className="text-xs text-sand-500">Recorded as {currentUser().name} · now</span><div className="flex gap-2"><button onClick={onClose} className="btn-ghost">Cancel</button><button disabled={!st || (needsProg && !prog)} onClick={() => onSave(st, why.trim(), needsProg ? prog : undefined)} className="btn-primary">Save status</button></div></div>
       </div>
     </div>
   )

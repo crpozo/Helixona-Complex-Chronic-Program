@@ -8,7 +8,7 @@ export const roles: RoleDef[] = [
   { key: 'karina', label: 'Operations & finance', person: 'Karina', home: '/staff/registry', surface: 'staff' },
   { key: 'charlene', label: 'Chart prep', person: 'Charlene', home: '/staff/patients?view=chart', surface: 'staff' },
   { key: 'nursing', label: 'Nursing / care team', person: 'Nursing', home: '/staff/alerts', surface: 'staff' },
-  { key: 'physician', label: 'Physician', person: 'Provider', home: '/staff/config/surveys', surface: 'staff' },
+  { key: 'physician', label: 'Physician', person: 'Provider', home: '/staff/patients?view=approval', surface: 'staff' },
   { key: 'admin', label: 'Program / technical admin', person: 'Cassandra · Carlos', home: '/staff/dashboards', surface: 'staff' },
 ]
 

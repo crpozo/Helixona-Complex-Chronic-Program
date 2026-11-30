@@ -7,6 +7,13 @@ import { Avatar } from '../../../components/Avatar'
 import { alerts, levelTone, type Alert, type AlertStatus } from '../../../mock/program'
 
 /** What staff read for each status. 'Acknowledged' is kept in the data and shown as pending. */
+/** Who handles what, and where it goes next (the clinic's patient escalation sheet, Nov 30, 2026). */
+const ladder = [
+  { role: 'Medical assistant', short: 'medical assistant', handles: 'Non-urgent requests: refills, questions about the Plan of Care or labs, appointment requests' },
+  { role: 'Nurse', short: 'nurse', handles: 'Flare and crash reports' },
+  { role: 'Mid-level · nurse practitioner or physician associate', short: 'mid-level provider', handles: 'What the nurse escalates' },
+  { role: 'Physician', short: 'physician', handles: 'What the mid-level provider escalates' },
+]
 const statusLabel: Record<AlertStatus, string> = { Unassigned: 'Unassigned', Assigned: 'Assigned', Acknowledged: 'Pending', Overdue: 'Overdue', Escalated: 'Escalated', Resolved: 'Resolved', Reopened: 'Reopened' }
 const stripe: Record<string, string> = { bad: '#B4382E', warn: '#B06A12', info: '#3A5F8F', plum: '#6F4B8A', neutral: '#D6D1C9', ok: '#2F7A4F', teal: '#C4A368' }
 const pendingActions = ['Patient callback', 'Waiting for physician', 'Visit to be scheduled', 'Waiting on lab result']
@@ -25,6 +32,8 @@ export default function AlertQueue() {
   const [action, setAction] = useState(pendingActions[0])
   const [listening, setListening] = useState(false)
   const [escalating, setEscalating] = useState(false)
+  const [rung, setRung] = useState<Record<string, number>>({})
+  const rungOf = (a: { id: string; status: string; level: string }) => rung[a.id] ?? (a.status === 'Escalated' ? 2 : /Informational|Routine/.test(a.level) ? 0 : 1)
   const label = (a: Alert) => (a.status === 'Acknowledged' ? `Pending · ${(pending[a.id] ?? 'Patient callback').toLowerCase()}` : statusLabel[a.status])
   const show = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2200) }
   const rows = list.filter((a) => (tab === 'open' ? a.status !== 'Resolved' : tab === 'mine' ? a.assignee.includes('Jen') : a.status === 'Resolved'))
@@ -87,11 +96,18 @@ export default function AlertQueue() {
                 <Row label="Physician">{sel.physician}</Row>
                 <Row label="Status"><Pill tone={statusTone[sel.status]}>{label(sel)}</Pill></Row>
               </div>
+              <div className="mt-4"><div className="label">Escalation ladder</div>
+                <ol className="space-y-1.5">{ladder.map((l, i) => { const at = rungOf(sel) === i; const done = i < rungOf(sel); return (
+                  <li key={l.role} className={`flex items-start gap-2.5 rounded-xl border px-3 py-2 ${at ? 'border-sand-900 bg-teal-50' : 'border-sand-200'}`}>
+                    <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${at ? 'bg-sand-900 text-white' : done ? 'bg-ok-100 text-ok-700' : 'bg-sand-100 text-sand-500'}`}>{done ? <Check size={11} /> : i + 1}</span>
+                    <span className="text-sm"><span className="font-semibold text-sand-900">{l.role}</span>{at && <span className="ml-2 text-xs font-medium text-sand-600">has it now</span>}<span className="block text-xs text-sand-500">{l.handles}</span></span>
+                  </li>) })}</ol>
+              </div>
               {sel.status !== 'Resolved' && (
                 <div className="mt-5 space-y-4">
                   <div className="grid grid-cols-2 gap-2">
                     {sel.status === 'Unassigned' && <button onClick={() => update(sel.id, 'Assigned', 'Assigned to Jen (nursing)')} className="btn-secondary"><UserPlus size={15} /> Take it</button>}
-                    <button onClick={() => setEscalating(true)} className="btn-secondary"><ArrowUpRight size={15} /> Escalate</button>
+                    {rungOf(sel) < ladder.length - 1 ? <button onClick={() => setEscalating(true)} className="btn-secondary"><ArrowUpRight size={15} /> Escalate to {ladder[rungOf(sel) + 1].short}</button> : <span className="self-center text-sm text-sand-500">With the physician · top of the ladder</span>}
                   </div>
                   <Field label="Follow-up note" required>
                     <div className="relative">
@@ -117,15 +133,15 @@ export default function AlertQueue() {
               {escalating && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Escalate alert">
                   <div className="card w-full max-w-md p-5 shadow-xl">
-                    <h2 className="font-display text-2xl font-semibold text-sand-900">Escalate to the physician?</h2>
+                    <h2 className="font-display text-2xl font-semibold text-sand-900">Escalate to the {ladder[Math.min(rungOf(sel) + 1, ladder.length - 1)].short}?</h2>
                     <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-sand-700">
-                      <li>{sel.physician} is notified by text right away, with the nurse practitioner as backup.</li>
-                      <li>A 30-minute response target starts. If nobody answers, it escalates again.</li>
+                      <li>It moves from the {ladder[rungOf(sel)].short} to the {ladder[Math.min(rungOf(sel) + 1, ladder.length - 1)].short}, who is notified by text right away.</li>
+                      <li>A 30-minute response target starts. If nobody answers, it goes one step further up.</li>
                       <li>The message has no patient details; they open the alert here to read it.</li>
                       <li>This is recorded with your name and the time.</li>
                     </ul>
                     <p className="mt-3 rounded-lg bg-bad-100 px-3 py-2 text-sm text-bad-700">If the patient may be in danger, tell them to call 911. Escalating here is not emergency care.</p>
-                    <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEscalating(false)} className="btn-ghost">Cancel</button><button onClick={() => { setEscalating(false); update(sel.id, 'Escalated', 'Escalated to treating physician', 'Manual escalation') }} className="btn-primary">I understand · escalate</button></div>
+                    <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEscalating(false)} className="btn-ghost">Cancel</button><button onClick={() => { const next = Math.min(rungOf(sel) + 1, ladder.length - 1); setRung({ ...rung, [sel.id]: next }); setEscalating(false); update(sel.id, 'Escalated', `Escalated to the ${ladder[next].short}`, 'Manual escalation') }} className="btn-primary">I understand · escalate</button></div>
                   </div>
                 </div>
               )}

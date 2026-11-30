@@ -6,7 +6,7 @@ import { MetricBoard, type Metric } from '../../../components/MetricBoard'
 import { Avatar } from '../../../components/Avatar'
 import { planFor } from '../../../mock/roadmap'
 import { ageOf, demographicsFor } from '../../../mock/demographics'
-import { currentUser, inJourneyOrder, isPatientStatus, latestNote, statusOf, useStore } from '../../../mock/store'
+import { awaitingApproval, currentUser, inJourneyOrder, isPatientStatus, latestNote, statusOf, useStore } from '../../../mock/store'
 import { patients as everyone } from '../../../mock/patients'
 import type { Patient } from '../../../mock/types'
 
@@ -27,6 +27,7 @@ const views = [
   { key: 'docs', label: 'Documentation', test: (p: Patient) => !p.intake || p.intake.progress < 100 || p.chartPrep === 'Submitted' || p.uploads.some((u) => u.required && u.status !== 'uploaded') },
   { key: 'chart', label: 'Chart prep', test: (p: Patient) => ['Ready for chart prep', 'Placed in eCW', 'Exception', 'Reviewed for completeness', 'Submitted'].includes(p.chartPrep) },
   { key: 'exceptions', label: 'eCW exceptions', test: (p: Patient) => p.chartPrep === 'Exception' },
+  { key: 'approval', label: 'Waiting for membership approval', test: (_p: Patient, s: string) => awaitingApproval(s) },
 ] as const
 
 export default function PatientsList() {

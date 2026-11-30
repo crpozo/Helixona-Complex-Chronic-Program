@@ -15,16 +15,28 @@ export const lastPaidOf = (id: string) => payments.filter((p) => p.patientId ===
 
 /** Session lengths a modality is sold in, each with its price. Booking uses these as the time increments. */
 export const sessionOptions: Record<string, { min: number; price: number }[]> = {
-  'MOD-01': [{ min: 15, price: 40 }, { min: 20, price: 50 }, { min: 30, price: 65 }],
-  'MOD-02': [{ min: 15, price: 55 }, { min: 20, price: 70 }, { min: 30, price: 85 }, { min: 45, price: 95 }],
-  'MOD-10': [{ min: 15, price: 55 }, { min: 20, price: 70 }, { min: 30, price: 85 }, { min: 45, price: 95 }],
-  'MOD-03': [{ min: 30, price: 35 }, { min: 45, price: 45 }],
-  'MOD-04': [{ min: 10, price: 25 }, { min: 20, price: 40 }],
-  'MOD-05': [{ min: 15, price: 90 }, { min: 30, price: 150 }],
-  'MOD-06': [{ min: 30, price: 35 }, { min: 60, price: 55 }],
-  'MOD-07': [{ min: 15, price: 30 }, { min: 30, price: 50 }],
-  'MOD-08': [{ min: 30, price: 70 }, { min: 45, price: 95 }],
-  'MOD-09': [{ min: 10, price: 25 }, { min: 20, price: 40 }],
+  'MOD-01': [{ min: 15, price: 40 }, { min: 20, price: 50 }, { min: 30, price: 65 }], // red light: not on the clinic's price sheet yet
+  'MOD-02': [{ min: 10, price: 100 }, { min: 15, price: 115 }, { min: 20, price: 125 }, { min: 30, price: 150 }, { min: 45, price: 175 }, { min: 60, price: 200 }],
+  'MOD-10': [{ min: 10, price: 100 }, { min: 15, price: 115 }, { min: 20, price: 125 }, { min: 30, price: 150 }, { min: 45, price: 175 }, { min: 60, price: 200 }],
+  'MOD-03': [{ min: 15, price: 45 }, { min: 30, price: 65 }, { min: 60, price: 100 }],
+  'MOD-04': [{ min: 20, price: 35 }],
+  'MOD-05': [{ min: 30, price: 150 }],
+  'MOD-06': [{ min: 60, price: 65 }],
+  'MOD-07': [{ min: 30, price: 35 }],
+  'MOD-08': [{ min: 45, price: 75 }],
+  'MOD-09': [{ min: 20, price: 40 }],
+}
+/** Bundle prices from the clinic's price sheet (Nov 30, 2026). */
+export const bundles: Record<string, string> = {
+  'MOD-02': '5 sessions $675 (10% off) · 10 sessions $1,200 (20% off)',
+  'MOD-10': '5 sessions $675 (10% off) · 10 sessions $1,200 (20% off)',
+  'MOD-03': '5 sessions $290 · 10 sessions $520',
+  'MOD-04': '$25 when done with an IV',
+  'MOD-05': '6 sessions $125 each · 12 sessions $115 each',
+  'MOD-06': '5 sessions $290 · 10 sessions $520',
+  'MOD-07': '5 sessions $155 · 10 sessions $280',
+  'MOD-08': '5 sessions $335 · 10 sessions $600',
+  'MOD-09': '5 sessions $180 · 10 sessions $320 · community session $20',
 }
 
 /** Stripe payouts against the bank statement. */
