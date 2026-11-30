@@ -311,6 +311,7 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select…
 export function MasterDetail({ children }: { children: ReactNode }) {
   const [list, detail] = Children.toArray(children)
   const [open, setOpen] = useState(false)
+  useEffect(() => { const h = () => setOpen(true); window.addEventListener('hlx-open-detail', h); return () => window.removeEventListener('hlx-open-detail', h) }, [])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
@@ -335,3 +336,6 @@ export function MasterDetail({ children }: { children: ReactNode }) {
     </>
   )
 }
+
+/** Opens the side panel of the list + detail screen that is on screen (used by "New …" buttons). */
+export const openDetail = () => setTimeout(() => window.dispatchEvent(new Event('hlx-open-detail')), 0)

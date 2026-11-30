@@ -2,19 +2,22 @@ import { useState } from 'react'
 import { Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Card, ToConfirm } from '../../../components/ui'
 import { notify } from '../../../mock/store'
+import { modalities } from '../../../mock/program'
 
 /** Plan of Care entry (the clinic's "POC Entry Page" sheet, Nov 30, 2026).
  *  Treatments are entered here: how many times per day, week or month (week by default) and, optionally,
  *  the total number recommended. IV orders are typed in from the Plan of Care in eCW. Medications are
  *  read from eCW and supplements from Fullscript; neither is typed here. */
-export const pocTreatments = ['Halo Therapy / Salt Room', 'Nano Bath Oxygen', 'Nano Bath Hydrogen', 'Nano Foot Bath Oxygen', 'Nano Foot Bath Hydrogen', 'Hydrogen Inhalation', 'NanoVi Inhalation', 'BioCharger', 'Community BioCharger Session', 'Rife (90 min session)', 'Bemer', 'EBOO', 'Erchonia', 'Microcurrent', 'Microcurrent (New)']
+/** The treatments set up in Admin setup · Modalities, plus the ones on the clinic's sheet that are not set up there yet. */
+const sheetOnly = ['Nano foot bath · oxygen', 'Nano foot bath · hydrogen', 'Community BioCharger session', 'EBOO', 'Microcurrent', 'Microcurrent (new)']
+export const pocTreatments = [...modalities.map((m) => m.name), ...sheetOnly]
 type Per = 'day' | 'week' | 'month'
 interface Row { treatment: string; times: string; per: Per; total: string }
 const start: Row[] = [
-  { treatment: 'Halo Therapy / Salt Room', times: '1', per: 'week', total: '' },
-  { treatment: 'Nano Bath Oxygen', times: '1', per: 'month', total: '' },
-  { treatment: 'Nano Bath Hydrogen', times: '2', per: 'week', total: '12' },
-  { treatment: 'Hydrogen Inhalation', times: '5', per: 'week', total: '' },
+  { treatment: 'Salt room', times: '1', per: 'week', total: '' },
+  { treatment: 'Oxygen nano bath', times: '1', per: 'month', total: '' },
+  { treatment: 'Hydrogen nano bath', times: '2', per: 'week', total: '12' },
+  { treatment: 'Hydrogen inhalation', times: '5', per: 'week', total: '' },
 ]
 
 export default function PlanEntry({ patientName }: { patientName: string }) {
@@ -25,6 +28,7 @@ export default function PlanEntry({ patientName }: { patientName: string }) {
   return (
     <Card title="Plan of Care entry" subtitle={`What ${patientName} should do, and how often. Saving creates a new version of the plan.`} actions={<button className="btn-primary px-4 py-2" onClick={() => notify('Plan saved as a new version · waiting for the provider to authorize')}>Save new version</button>}>
       <div className="label">Treatments</div>
+      <p className="help mb-2">The list comes from Admin setup · Modalities.</p>
       <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead><tr className="text-left"><th className="eyebrow pb-2 pr-3">Treatment</th><th className="eyebrow pb-2 pr-3">How often</th><th className="eyebrow pb-2 pr-3">Total recommended <span className="font-normal">(optional)</span></th><th /></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-sand-100">
           <td className="py-2 pr-3"><select aria-label="Treatment" className="input" value={r.treatment} onChange={(e) => patch(i, { treatment: e.target.value })}>{[r.treatment, ...unused].map((t) => <option key={t}>{t}</option>)}</select></td>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MasterDetail, Card, Field, MultiSelect, PageHeader, Pill, QueueTable, Row, Tabs, ToConfirm, VersionTag, type Column } from '../../components/ui'
+import { MasterDetail, openDetail, Card, Field, MultiSelect, PageHeader, Pill, QueueTable, Row, Tabs, ToConfirm, VersionTag, type Column } from '../../components/ui'
 import { modalities, type Modality } from '../../mock/program'
 import { actorCatalog, ecwFor, locations, pathways, stages } from '../../mock/roadmap'
 import { sessionOptions, bundles } from '../../mock/billing'
@@ -8,6 +8,7 @@ import { notify } from '../../mock/store'
 export default function ModalityConfig() {
   const [sel, setSel] = useState<Modality>(modalities[1])
   const [tab, setTab] = useState('identity')
+  const [added, setAdded] = useState<Modality[]>([])
   const [location, setLocation] = useState(sel.location)
   const [permitted, setPermitted] = useState<string[]>(sel.stages.map(String))
   const [actors, setActors] = useState<string[]>(sel.leadActors)
@@ -22,9 +23,9 @@ export default function ModalityConfig() {
   ]
   return (
     <>
-      <PageHeader eyebrow="Configuration · Program admin / physician" title="Modalities" description="Each treatment and its rules for booking, follow-up and alerts." actions={<button className="btn-primary" onClick={() => notify('New modality started · fill in its details and save')}>+ Add modality</button>} />
+      <PageHeader eyebrow="Configuration · Program admin / physician" title="Modalities" description="Each treatment and its rules for booking, follow-up and alerts." actions={<button className="btn-primary" onClick={() => { const m: Modality = { ...modalities[0], id: `MOD-${11 + added.length}`, name: 'New modality', category: 'To be set', active: false, version: 1, stages: [], leadActors: [], surveyOffsets: [], surveyTemplate: 'None', documents: [] }; setAdded([m, ...added]); setSel(m); setTab('identity'); openDetail(); notify('New modality started · fill in its details and save') }}>+ Add modality</button>} />
       <MasterDetail>
-        <div><QueueTable rows={modalities} columns={columns} rowKey={(r) => r.id} rowTone={(r) => (r.active ? 'ok' : 'neutral')} onRowClick={setSel} /></div>
+        <div><QueueTable rows={[...added, ...modalities]} columns={columns} rowKey={(r) => r.id} rowTone={(r) => (r.active ? 'ok' : 'neutral')} onRowClick={setSel} /></div>
         <div>
           <Card title={<span className="flex items-center gap-2">{sel.name} <VersionTag>config v{sel.version}</VersionTag></span>} subtitle={`${sel.id} · ${sel.category} · owner ${sel.owner}`} actions={<div className="flex gap-2"><button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => notify('Audit history opened · every change with who and when')}>Audit history</button><button className="btn-primary px-3 py-1.5 text-xs" onClick={() => notify('Saved as a new version · goes live when published')}>Save as v{sel.version + 1}</button></div>}>
             <Tabs value={tab} onChange={setTab} tabs={[{ key: 'identity', label: 'Identity' }, { key: 'poc', label: 'Care plan' }, { key: 'sched', label: 'Scheduling' }, { key: 'prep', label: 'Prep' }, { key: 'survey', label: 'Follow-up' }, { key: 'alerts', label: 'Alerts' }, { key: 'docs', label: 'Documents' }]} />

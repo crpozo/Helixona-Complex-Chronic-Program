@@ -34,7 +34,7 @@ export default function PatientDetail() {
   const [sp, setSp] = useSearchParams()
   const p = patientById(id)
   const raw = sp.get('tab') ?? 'overview'
-  const tab = raw === 'comms' ? 'notes' : raw
+  const tab = raw === 'comms' ? 'notes' : ['invitation', 'interview', 'admissions'].includes(raw) ? 'inquiry' : raw
   const setTab = (t: string) => setSp({ tab: t })
   const [updating, setUpdating] = useState(false)
   if (!p) return <Notice tone="bad">Patient {id} not found in sample data.</Notice>
@@ -80,9 +80,9 @@ export default function PatientDetail() {
       {updating && <UpdateStatus current={status} onClose={() => setUpdating(false)} onSave={(st, why, prog) => { changeStatus(p.id, st, prog ? `${prog} · ${why}` : why); if (prog) setProgram(p.id, prog); setUpdating(false); notify(prog ? `A&P complete · ${prog} · ${prog === 'À la carte' ? 'standard paperwork sent' : 'contract and payment sent, flag set in eCW'}` : `Status changed to ${st}`) }} />}
 
       <Tabs value={tab} onChange={setTab} tabs={[
-        { key: 'overview', label: 'Overview' }, { key: 'info', label: 'Information' }, { key: 'plan', label: 'Plan of care' }, { key: 'visits', label: 'Visits' }, { key: 'orders', label: 'Orders' }, { key: 'story', label: 'Health story' }, { key: 'invitation', label: 'Invitation' }, { key: 'interview', label: 'Interview' },
-        { key: 'admissions', label: 'Admission' }, { key: 'intake', label: 'Intake' }, { key: 'chart', label: 'Chart prep' },
-        { key: 'notes', label: 'Notes', count: notesFor(p.id).length }, { key: 'scores', label: 'Data' }, { key: 'history', label: 'History' },
+        { key: 'overview', label: 'Overview' }, { key: 'info', label: 'Information' }, { key: 'plan', label: 'Plan of care' }, { key: 'visits', label: 'Visits' }, { key: 'orders', label: 'Orders' }, { key: 'story', label: 'Health story' }, 
+         { key: 'intake', label: 'Intake' }, { key: 'chart', label: 'Chart prep' },
+        { key: 'notes', label: 'Notes', count: notesFor(p.id).length }, { key: 'scores', label: 'Data' }, { key: 'inquiry', label: 'Inquiry archive' }, { key: 'history', label: 'History' },
       ]} />
 
       {tab === 'overview' && (
@@ -178,9 +178,12 @@ export default function PatientDetail() {
         <div className="px-5 py-3"><ToConfirm>which order types to read from eCW and whether result documents are copied here or only linked</ToConfirm></div>
       </Card>}
       {tab === 'story' && <HealthStory patient={p} />}
-      {tab === 'invitation' && <InvitationTab p={p} />}
-      {tab === 'interview' && <InterviewTab />}
-      {tab === 'admissions' && <AdmissionsTab p={p} />}
+      {tab === 'inquiry' && <div className="space-y-8">
+        <div className="rounded-2xl bg-sand-100 px-4 py-3 text-sm text-sand-700"><strong className="text-sand-900">Archived from the inquiry.</strong> Invitation, interview and admission happened before this person became a patient. They are kept here for reference.</div>
+        <section><h2 className="mb-3 text-lg font-semibold text-sand-900">Admission</h2><div className="pointer-events-none opacity-90"><AdmissionsTab p={p} /></div></section>
+        <section><h2 className="mb-3 text-lg font-semibold text-sand-900">Interview</h2><div className="pointer-events-none opacity-90"><InterviewTab /></div></section>
+        <section><h2 className="mb-3 text-lg font-semibold text-sand-900">Invitation</h2><div className="pointer-events-none opacity-90"><InvitationTab p={p} /></div></section>
+      </div>}
       {tab === 'intake' && <IntakeReviewPanel patient={p} />}
       {tab === 'chart' && <ChartPrepPanel id={p.id} />}
       {tab === 'notes' && (

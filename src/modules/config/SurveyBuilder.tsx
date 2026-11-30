@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { GitBranch, GripVertical, Plus, Send } from 'lucide-react'
-import { MasterDetail, Card, Field, Notice, PageHeader, Pill, QueueTable, Row, Tabs, Toast, VersionTag, type Column, type Tone } from '../../components/ui'
+import { MasterDetail, openDetail, Card, Field, Notice, PageHeader, Pill, QueueTable, Row, Tabs, Toast, VersionTag, type Column, type Tone } from '../../components/ui'
 import { questionBank, surveyTemplates, type ContentState, type SurveyTemplate } from '../../mock/program'
 import { notify } from '../../mock/store'
 
@@ -14,6 +14,7 @@ export function StateFlow({ state }: { state: ContentState }) {
 export default function SurveyBuilder() {
   const [sel, setSel] = useState<SurveyTemplate>(surveyTemplates[0])
   const [tab, setTab] = useState('sections')
+  const [added, setAdded] = useState<SurveyTemplate[]>([])
   const [toast, setToast] = useState<string | null>(null)
   const show = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2200) }
   const columns: Column<SurveyTemplate>[] = [
@@ -29,9 +30,9 @@ export default function SurveyBuilder() {
   return (
     <>
       <Toast message={toast} />
-      <PageHeader eyebrow="Configuration · Physician / program admin" title="Survey templates" description="Build surveys from the question bank, add scoring and branching, and publish versions. Publishing clinical content requires an authorized clinical publisher (Provider)." actions={<button className="btn-primary" onClick={() => notify('New template started as a draft')}><Plus size={16} /> New template</button>} />
+      <PageHeader eyebrow="Configuration · Physician / program admin" title="Survey templates" description="Build surveys from the question bank, add scoring and branching, and publish versions. Publishing clinical content requires an authorized clinical publisher (Provider)." actions={<button className="btn-primary" onClick={() => { const t: SurveyTemplate = { id: `SRV-${String(7 + added.length).padStart(2, '0')}`, name: 'New template', type: 'Post-treatment', version: 1, state: 'Draft', questions: 0, assignedTo: [], updatedBy: 'You', updatedAt: 'Just now' }; setAdded([t, ...added]); setSel(t); setTab('sections'); openDetail(); notify('New template started as a draft · name it and add questions') }}><Plus size={16} /> New template</button>} />
       <MasterDetail>
-        <div><QueueTable rows={surveyTemplates} columns={columns} rowKey={(r) => r.id + r.version} rowTone={(r) => stateTone[r.state]} onRowClick={setSel} /></div>
+        <div><QueueTable rows={[...added, ...surveyTemplates]} columns={columns} rowKey={(r) => r.id + r.version} rowTone={(r) => stateTone[r.state]} onRowClick={setSel} /></div>
         <div>
           <Card title={<span className="flex items-center gap-2">{sel.name} <VersionTag>v{sel.version}</VersionTag> <Pill tone={stateTone[sel.state]}>{sel.state}</Pill></span>} subtitle={`${sel.type} · ${sel.questions} questions · last change ${sel.updatedBy}, ${sel.updatedAt}${sel.publishedBy ? ` · published by ${sel.publishedBy}` : ''}`}
             actions={<div className="flex gap-2">{sel.state === 'Draft' && <button onClick={() => show('Sent for clinical review')} className="btn-secondary px-3 py-1.5 text-xs"><Send size={14} /> Send for review</button>}{sel.state === 'In review' && <button onClick={() => show('Approved by the provider')} className="btn-secondary px-3 py-1.5 text-xs">Approve</button>}{sel.state === 'Approved' && <button onClick={() => show('Published as v' + (sel.version) + ' · previous version retired')} className="btn-primary px-3 py-1.5 text-xs">Publish (Provider)</button>}{sel.state === 'Published' && <button onClick={() => show('Draft v' + (sel.version + 1) + ' created')} className="btn-secondary px-3 py-1.5 text-xs">New draft version</button>}</div>}>

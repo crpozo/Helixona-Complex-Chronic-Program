@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, ChevronDown, Copy, EyeOff, FileText, Sparkles, Upload, UserCheck, UserPlus } from 'lucide-react'
-import { Breadcrumb, Card, Field, Notice } from '../../../components/ui'
+import { Breadcrumb, Card, Field, Tabs, Notice } from '../../../components/ui'
+import { emailTemplates, fill } from '../../../mock/emailTemplates'
 import { ageOf } from '../../../mock/demographics'
 import { statusLook } from './InquiryList'
 import type { Inquiry, InquiryStatus } from '../../../mock/types'
@@ -63,6 +64,9 @@ export default function InquiryDetail() {
     `Age ${age ?? 'not recorded'}${f.sex ? ` · ${f.sex}` : ''}`, `Applied ${us(f.submitted)}`, `Screened ${us(f.screened)}`, [f.city, f.state].filter(Boolean).join(', ') || 'City not recorded',
     `Specialists: ${f.specialists || 'not recorded'}`, `IVs: ${f.iv || 'not asked'}`, `Time commitment: ${f.commit || 'not asked'}`,
     `Level ${f.level || 'not set'} · priority ${f.priority || 'not set'} · respect assessment ${f.respect || 'not yet assessed'}`]
+  const [sec, setSec] = useState('about')
+  const [mail, setMail] = useState({ id: '', subject: '', body: '' })
+  const pickMail = (id: string) => { const t = emailTemplates.find((x) => x.id === id); const v = { 'First name': f.preferred || f.first || '', 'Advisor': me.name.split(' · ')[0] }; setMail(t ? { id, subject: fill(t.subject, v), body: fill(t.body, v) } : { id: '', subject: '', body: '' }) }
   const [note, setNote] = useState({ kind: 'Call', text: '', remind: false, due: '', time: '', task: '' })
   const [formSent, setFormSent] = useState<string[]>([])
   const [docs, setDocs] = useState<string[]>(inq ? ['Lab results · Sep 2026.pdf', 'Records from previous specialist.pdf'] : [])
@@ -104,6 +108,8 @@ export default function InquiryDetail() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          <Tabs value={sec} onChange={setSec} tabs={[{ key: 'about', label: 'Contact' }, { key: 'insurance', label: 'Insurance' }, { key: 'health', label: 'Health' }, { key: 'docs', label: 'Documents' }, ...(isNew ? [] : [{ key: 'admission', label: 'Assessment & admission' }])]} />
+          {sec === 'about' && <>
           <Card title="What brings them to Helixona?" subtitle="The same two options as the website.">
             <div className="grid gap-3 sm:grid-cols-2">
               {([['chronic', 'Chronic or Complex Chronic Recovery', 'Living with an ongoing or complex health condition; wants a deeper, treatment-focused approach.'], ['optimization', 'Health Optimization', 'Wants to improve or protect health through individual therapies, experiences or targeted programs.']] as const).map(([k, t, d]) => (
@@ -114,7 +120,9 @@ export default function InquiryDetail() {
               {f.goal === 'Other' && <input autoFocus className="input mt-2" placeholder="Write what they are looking for" value={f.goalOther ?? ''} onChange={(e) => set('goalOther', e.target.value)} />}
             </Field></div>}
           </Card>
+          </>}
 
+          {sec === 'about' && <>
           <Card title="Contact">
             <div className="grid gap-4 sm:grid-cols-6">
               <div className="sm:col-span-2"><Field label="First name" required>{input('first')}</Field></div>
@@ -131,7 +139,9 @@ export default function InquiryDetail() {
               <div className="sm:col-span-3"><Field label="Email">{input('email', '', 'email')}</Field></div>
             </div>
           </Card>
+          </>}
 
+          {sec === 'insurance' && <>
           <Card title="Insurance">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Cash or insurance patient?" required><Choice3 value={f.payer ?? ''} onChange={(v) => set('payer', v)} options={['Insurance', 'Cash']} /></Field>
@@ -150,7 +160,9 @@ export default function InquiryDetail() {
               <div className="sm:col-span-2"><Field label="Out-of-network plan document submitted (if applicable)"><Choice3 value={f.oonDoc ?? ''} onChange={(v) => set('oonDoc', v)} options={['Yes', 'Not yet', 'Does not apply']} /></Field></div>
             </div>}
           </Card>
+          </>}
 
+          {sec === 'about' && <>
           <Card title="How did they hear about us?">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Source"><select className="input" value={f.heard ?? ''} onChange={(e) => set('heard', e.target.value)}><option value="">Select…</option>{heardOptions.map((o) => <option key={o}>{o}</option>)}</select></Field>
@@ -158,7 +170,9 @@ export default function InquiryDetail() {
               <div className="sm:col-span-2"><Field label="Details (optional)">{input('heardDetails', 'Anything else about how they found us')}</Field></div>
             </div>
           </Card>
+          </>}
 
+          {sec === 'health' && <>
           <Card title="Health">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><Field label="What they are struggling with right now" required><textarea rows={2} className="input" value={f.struggling ?? ''} onChange={(e) => set('struggling', e.target.value)} /></Field></div>
@@ -169,7 +183,9 @@ export default function InquiryDetail() {
               <Field label="Willing to receive IV infusions if recommended"><Choice3 value={f.iv ?? ''} onChange={(v) => set('iv', v)} options={['Yes', 'No', 'Discuss']} /></Field>
             </div>
           </Card>
+          </>}
 
+          {sec === 'docs' && <>
           <Card title="Documents and AI analysis" subtitle="Upload what the person sends (records, labs, insurance plan). The AI Agent reads them and drafts a summary for the advisor.">
             <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sand-300 bg-sand-50 px-4 py-4 text-sm text-sand-700 hover:bg-sand-100"><Upload size={18} /><span><strong>Upload documents</strong> · PDF, photo or scan</span><input type="file" multiple className="hidden" onChange={(e) => { const names = Array.from(e.target.files ?? []).map((x) => x.name); if (names.length) { setDocs([...docs, ...names]); setAnalysis('none') } }} /></label>
             {docs.length > 0 && <ul className="mt-3 divide-y divide-sand-100 rounded-xl border border-sand-200">{docs.map((d) => <li key={d} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span className="flex items-center gap-2 text-sand-800"><FileText size={15} className="text-sand-500" />{d}</span><span className="text-xs text-sand-500">Uploaded by {me.name}</span></li>)}</ul>}
@@ -186,7 +202,9 @@ export default function InquiryDetail() {
               <p className="mt-2 text-xs text-sand-600">Read from {docs.length} document{docs.length === 1 ? '' : 's'} · {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. A draft to save reading time, not a clinical opinion. Check it against the documents before the admission review.</p>
             </div>}
           </Card>
+          </>}
 
+          {sec === 'admission' && <>
           {!isNew && <Card title={<span className="flex items-center">Assessment and admission<Internal /></span>} subtitle="Never shown to the person. Kept apart from the medical record.">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Application / inquiry submitted">{input('submitted', '', 'date')}</Field>
@@ -223,6 +241,7 @@ export default function InquiryDetail() {
               <Field label="Person notified of the decision"><div className="grid grid-cols-2 gap-2">{input('notified', '', 'date')}<select aria-label="How they were notified" className="input" value={f.notifiedBy ?? ''} onChange={(e) => set('notifiedBy', e.target.value)}><option value="">Method…</option><option>Email</option><option>Phone</option></select></div></Field>
             </div>
           </Card>}
+          </>}
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-sand-500">Saved as {me.name} · every change is recorded with who and when</span>
             {isNew ? <button disabled={!f.first?.trim() || !f.last?.trim() || !f.phone?.trim() || !f.path} onClick={create} className="btn-primary btn-lg">Save inquiry</button> : <button onClick={() => notify('Inquiry saved')} className="btn-primary">Save changes</button>}
@@ -254,6 +273,17 @@ export default function InquiryDetail() {
               <button disabled={!note.text.trim() || (note.remind && !note.due)} className="btn-primary mt-2 w-full" onClick={() => { addInquiryNote({ inquiryId: inq.id, kind: note.kind, text: note.text.trim(), status }); if (note.remind) addTask({ title: note.task.trim() || `Follow up: ${note.text.trim().slice(0, 60)}`, due: note.due, time: note.time || undefined, about: inq.name, link: `/staff/inquiries/${inq.id}` }); notify(note.remind ? 'Note saved · reminder added to Tasks' : 'Note saved'); setNote({ kind: note.kind, text: '', remind: false, due: '', time: '', task: '' }) }}>Save note</button>
               <ul className="mt-3 space-y-2">{notes.map((n) => <li key={n.id} className="rounded-xl border border-sand-200 p-2.5 text-sm"><div className="flex flex-wrap items-center justify-between gap-1 text-xs text-sand-500"><span><strong className="text-sand-800">{n.kind}</strong> · {n.author} · {n.when}</span><span className="rounded-full bg-sand-100 px-2 py-0.5">{n.status}</span></div><p className="mt-1 text-sand-800">{n.text}</p></li>)}{notes.length === 0 && <li className="text-sm text-sand-500">No notes yet.</li>}</ul>
               <Link to="/staff/tasks" className="btn-ghost mt-2 w-full text-sm">Open Tasks & reminders</Link>
+            </Card>}
+            {inq && <Card title="Send an email" subtitle="Pick one of your saved emails. The person's details are filled in; edit anything before sending.">
+              <select aria-label="Saved email" className="input" value={mail.id} onChange={(e) => pickMail(e.target.value)}><option value="">Choose a saved email…</option>{emailTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+              {mail.id && <>
+                <p className="help mt-1">{emailTemplates.find((t) => t.id === mail.id)!.when}{emailTemplates.find((t) => t.id === mail.id)!.sample ? ' · sample wording, to be replaced with yours' : ''}</p>
+                <label className="mt-2 block text-sm font-medium text-sand-800">Subject<input className="input mt-1" value={mail.subject} onChange={(e) => setMail({ ...mail, subject: e.target.value })} /></label>
+                <label className="mt-2 block text-sm font-medium text-sand-800">Message<textarea rows={12} className="input mt-1 text-[14px] leading-relaxed" value={mail.body} onChange={(e) => setMail({ ...mail, body: e.target.value })} /></label>
+                {/\{[^}]+\}/.test(mail.subject + mail.body) && <p className="mt-1 text-xs font-medium text-warn-700">Some details are still in {'{braces}'}. Fill them in before sending.</p>}
+                <button className="btn-primary mt-2 w-full" onClick={() => { addInquiryNote({ inquiryId: inq.id, kind: 'Email', text: `Email sent: ${mail.subject}`, status }); notify(`Email sent to ${f.email || 'the person'}`); setMail({ id: '', subject: '', body: '' }) }}>Send to {f.first || 'the person'}</button>
+              </>}
+              <Link to="/staff/config/messages" className="btn-ghost mt-1 w-full text-sm">Edit my saved emails</Link>
             </Card>}
             {inq && <Card title="Email a form" subtitle="An extra form for this person, sent by email as a secure link.">
               <ul className="space-y-2">{extraForms.map((x) => <li key={x} className="flex items-center justify-between gap-2 text-sm"><span className="text-sand-800">{x}</span>{formSent.includes(x) ? <span className="whitespace-nowrap text-xs font-medium text-ok-700">Sent · waiting</span> : <button className="btn-secondary whitespace-nowrap px-3 py-1.5 text-[11px]" onClick={() => { setFormSent([...formSent, x]); addInquiryNote({ inquiryId: inq.id, kind: 'Email', text: `Form sent: ${x}`, status }); notify('Form emailed') }}>Send</button>}</li>)}</ul>

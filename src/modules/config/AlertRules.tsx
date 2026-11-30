@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MasterDetail, Card, Field, Notice, PageHeader, Pill, QueueTable, Tabs, VersionTag, type Column } from '../../components/ui'
+import { MasterDetail, openDetail, Card, Field, Notice, PageHeader, Pill, QueueTable, Tabs, VersionTag, type Column } from '../../components/ui'
 import { alertRules, levelTone, type AlertRule } from '../../mock/program'
 import { stateTone } from './SurveyBuilder'
 import { notify } from '../../mock/store'
@@ -8,6 +8,7 @@ const layers: AlertRule['layer'][] = ['Global', 'Program', 'Stage', 'Modality', 
 
 export default function AlertRules() {
   const [tab, setTab] = useState('rules')
+  const [added, setAdded] = useState<AlertRule[]>([])
   const [sel, setSel] = useState<AlertRule>(alertRules[1])
   const columns: Column<AlertRule>[] = [
     { key: 'name', header: 'Rule', render: (r) => <><div className="font-semibold text-sand-900">{r.name} <VersionTag>v{r.version}</VersionTag></div><div className="text-xs text-sand-500">{r.id} · {r.layer} · {r.scope}</div></> },
@@ -18,11 +19,11 @@ export default function AlertRules() {
   ]
   return (
     <>
-      <PageHeader eyebrow="Configuration · Physician" title="Alert rules" description="What creates an alert, how urgent it is, who is notified, and how fast a response is expected. Rules are layered; the most specific layer wins and the applied layer is always shown on the alert." actions={<button className="btn-primary" onClick={() => notify('New alert rule started as a draft')}>+ New rule</button>} />
+      <PageHeader eyebrow="Configuration · Physician" title="Alert rules" description="What creates an alert, how urgent it is, who is notified, and how fast a response is expected. Rules are layered; the most specific layer wins and the applied layer is always shown on the alert." actions={<button className="btn-primary" onClick={() => { const r: AlertRule = { ...alertRules[0], id: `AR-${String(8 + added.length).padStart(2, '0')}`, name: 'New rule', version: 1, state: 'Draft' as AlertRule['state'] }; setAdded([r, ...added]); setSel(r); setTab('rules'); openDetail(); notify('New alert rule started as a draft') }}>+ New rule</button>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'rules', label: 'Rules', count: alertRules.length }, { key: 'precedence', label: 'Precedence view' }, { key: 'levels', label: 'Levels & labels' }]} />
       {tab === 'rules' && (
         <MasterDetail>
-          <div><QueueTable rows={alertRules} columns={columns} rowKey={(r) => r.id} rowTone={(r) => levelTone[r.level]} onRowClick={setSel} /></div>
+          <div><QueueTable rows={[...added, ...alertRules]} columns={columns} rowKey={(r) => r.id} rowTone={(r) => levelTone[r.level]} onRowClick={setSel} /></div>
           <div>
             <Card title={<span className="flex items-center gap-2">{sel.name} <VersionTag>v{sel.version}</VersionTag></span>} subtitle={`${sel.id} · layer: ${sel.layer} · scope: ${sel.scope}`} actions={<Pill tone={stateTone[sel.state]}>{sel.state}</Pill>}>
               <div className="grid gap-3">
