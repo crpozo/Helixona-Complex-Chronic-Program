@@ -27,6 +27,7 @@ import ChartPrepDetail from './modules/intake/staff/ChartPrepDetail'
 import EcwExceptions from './modules/intake/staff/EcwExceptions'
 import { DictationLayer } from './components/Dictation'
 import Tasks from './modules/tasks/Tasks'
+import Cycle from './modules/cycle/patient/Cycle'
 import PlanOfCare from './modules/plan/patient/PlanOfCare'
 import Sharing from './modules/sharing/patient/Sharing'
 import BecomePatient from './modules/public/BecomePatient'
@@ -99,6 +100,7 @@ export default function App() {
           <Route path="/patient/payments" element={<PaymentsPatient />} />
           <Route path="/patient/settings" element={<NotificationSettings />} />
           <Route path="/patient/plan" element={<PlanOfCare />} />
+          <Route path="/patient/cycle" element={<Cycle />} />
           <Route path="/patient/sharing" element={<Sharing />} />
           <Route path="/patient/assistant" element={<Assistant />} />
           <Route path="/patient/medications" element={<Medications />} />

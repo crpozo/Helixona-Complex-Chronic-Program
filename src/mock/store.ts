@@ -178,3 +178,21 @@ export const allTasks = () => tasks
 export function addTask(t: Omit<Task, 'id' | 'done' | 'created' | 'owner'>) { tasks = [{ ...t, id: `T-${Date.now()}`, done: false, owner: currentUser().name, created: nowStamp() }, ...tasks]; emit() }
 export function patchTask(id: string, p: Partial<Task>) { tasks = tasks.map((t) => (t.id === id ? { ...t, ...p } : t)); emit() }
 export function removeTask(id: string) { tasks = tasks.filter((t) => t.id !== id); emit() }
+
+/* ---------------- Menstrual cycle (patients who still have one) ---------------- */
+export const flows = ['Spotting', 'Light', 'Medium', 'Heavy', 'Very heavy'] as const
+export type Flow = (typeof flows)[number]
+export interface Period { id: string; patientId: string; start: string; end?: string; flow: Flow; note?: string; recorded: string }
+let periods: Period[] = [
+  { id: 'PD-3', patientId: 'P-0031', start: '2026-09-27', end: '2026-10-02', flow: 'Heavy', note: 'Cramps worse than usual on day 2.', recorded: 'Oct 2, 2026' },
+  { id: 'PD-2', patientId: 'P-0031', start: '2026-08-30', end: '2026-09-03', flow: 'Medium', recorded: 'Sep 3, 2026' },
+  { id: 'PD-1', patientId: 'P-0031', start: '2026-08-01', end: '2026-08-06', flow: 'Medium', recorded: 'Aug 6, 2026' },
+  { id: 'PD-6', patientId: 'P-0043', start: '2026-09-20', end: '2026-09-25', flow: 'Light', recorded: 'Sep 25, 2026' },
+  { id: 'PD-5', patientId: 'P-0043', start: '2026-08-22', end: '2026-08-27', flow: 'Medium', recorded: 'Aug 27, 2026' },
+]
+const cycle: Record<string, 'unset' | 'tracking' | 'none'> = { 'P-0031': 'tracking', 'P-0043': 'tracking' }
+export const cycleState = (patientId: string) => cycle[patientId] ?? 'unset'
+export function setCycleState(patientId: string, v: 'unset' | 'tracking' | 'none') { cycle[patientId] = v; emit() }
+export const periodsFor = (patientId: string) => periods.filter((p) => p.patientId === patientId).sort((a, b) => b.start.localeCompare(a.start))
+export function addPeriod(patientId: string, p: Omit<Period, 'id' | 'patientId' | 'recorded'>) { periods = [{ ...p, id: `PD-${Date.now()}`, patientId, recorded: nowStamp().split(' · ')[0] }, ...periods]; emit() }
+export function patchPeriod(id: string, patch: Partial<Period>) { periods = periods.map((p) => (p.id === id ? { ...p, ...patch } : p)); emit() }

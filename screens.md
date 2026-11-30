@@ -135,3 +135,4 @@ Helixona's live site was not reachable from the build environment, so the palett
 | `/patient/sharing` | Share with someone who helps me: person, what they may see, signed authorization | Authorization wording (attorney) |
 | `/patient/settings` | Settings: membership, payments, sharing, and notification channels incl. app notifications | |
 | `/staff/tasks` | Tasks & reminders, grouped by person; created from inquiry notes or added here | Whether tasks also come from patient notes |
+| `/patient/cycle` | My cycle: start, stop and heaviness of each period; shown to staff on the Data tab | Who is asked; per day or per period |

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Settings, MessageCircle, Sparkles, Pill as PillIcon, Flame, Zap, CalendarCheck, ClipboardList, CreditCard, FileCheck2, FileSignature, HeartPulse, Siren } from 'lucide-react'
+import { Droplet, Settings, MessageCircle, Sparkles, Pill as PillIcon, Flame, Zap, CalendarCheck, ClipboardList, CreditCard, FileCheck2, FileSignature, HeartPulse, Siren } from 'lucide-react'
 import { PhoneFrame, Wordmark } from '../../../components/PhoneFrame'
 import { MonitoringNotice } from '../../../components/ui'
 import { getPathway, pathwayLabel } from '../../../mock/questionnaire'
@@ -91,6 +91,7 @@ export default function PatientHome() {
         <ul className="mt-2 space-y-2">
           {([
             ['/patient/plan', 'My Plan of Care', 'The full plan and what has changed over time', <ClipboardList size={16} />],
+            ['/patient/cycle', 'My cycle', 'Record when your period starts and stops, and how heavy it is', <Droplet size={16} />],
             ['/patient/intake', 'My questionnaire and forms', 'What you already sent us', <FileCheck2 size={16} />],
             ['/patient/settings', 'Settings', 'Membership, payments, sharing and notifications', <Settings size={16} />],
           ] as [string, string, string, React.ReactNode][]).map(([to, t, d, icon]) => (

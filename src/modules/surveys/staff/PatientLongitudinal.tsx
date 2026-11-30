@@ -1,4 +1,4 @@
-import { notify } from '../../../mock/store'
+import { cycleState, notify, periodsFor } from '../../../mock/store'
 import { briefing, lastVisit, nextVisit } from '../../../mock/medications'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -152,6 +152,15 @@ export function ScoresPanel({ id }: { id: string }) {
           {pAlerts.length === 0 && <p className="help">No alerts.</p>}
           <div className="space-y-3">{pAlerts.map((a) => <div key={a.id} className="border-b border-sand-100 pb-3 last:border-0"><div className="flex items-center justify-between gap-2"><Pill tone={levelTone[a.level]}>{a.level}</Pill><span className="text-xs text-sand-500">{a.createdAt}</span></div><div className="mt-1 text-sm text-sand-800">{a.summary}</div><div className="text-xs text-sand-500">{a.status} · {a.assignee}</div></div>)}</div>
         </Card>
+        {cycleState(id) === 'tracking' && <Card title="Menstrual cycle" subtitle="Recorded by the patient: start, stop and heaviest flow.">
+          <ul className="divide-y divide-sand-100">{periodsFor(id).map((p, i, arr) => { const len = p.end ? Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000) + 1 : null; const prev = arr[i + 1]; return (
+            <li key={p.id} className="py-2.5 first:pt-0 last:pb-0">
+              <div className="flex items-center justify-between gap-2 text-sm"><span className="font-medium text-sand-900">{fmtDay(p.start, true)}{p.end ? ` to ${fmtDay(p.end, true)}` : ' · in progress'}</span><span className="whitespace-nowrap rounded-full bg-sand-100 px-2 py-0.5 text-xs font-semibold text-sand-800">{p.flow}</span></div>
+              <div className="text-xs text-sand-500">{len ? `${len} days` : 'Not stopped yet'}{prev ? ` · cycle of ${Math.round((Date.parse(p.start) - Date.parse(prev.start)) / 86400000)} days` : ''}</div>
+              {p.note && <div className="mt-0.5 text-xs text-sand-600">{p.note}</div>}
+            </li>) })}{periodsFor(id).length === 0 && <li className="text-sm text-sand-500">Nothing recorded yet.</li>}</ul>
+          <p className="help mt-2">As reported by the patient. Shown for timing against check-ins, flares and treatments; timing is not proof of cause.</p>
+        </Card>}
         <Card title="Quality of Life questionnaire" subtitle="The SF-36, repeated every 3 months so progress is visible to patient and physician.">
           <div className="space-y-2">{([['Physical functioning', 35, 55], ['Energy / fatigue', 20, 40], ['Emotional well-being', 48, 64], ['Pain', 30, 50], ['General health', 25, 45]] as [string, number, number][]).map(([l, b, n]) => <div key={l}><div className="flex justify-between text-xs"><span className="text-sand-700">{l}</span><span className="text-sand-500">{b} → <strong className="text-sand-900">{n}</strong></span></div><div className="mt-1 h-2 rounded-full bg-sand-100"><div className="h-2 rounded-full bg-teal-300" style={{ width: `${n}%` }}><div className="h-2 rounded-full bg-teal-700" style={{ width: `${(b / n) * 100}%` }} /></div></div></div>)}</div>
           <p className="help mt-3">Dark = baseline (Jun 8) · light = Month 3 (Sep 8). Next one due Dec 8, 2026.</p>
