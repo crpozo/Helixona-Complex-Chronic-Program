@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BellRing, ChevronRight, FileSignature, Mail, MessageSquare, Receipt, Users } from 'lucide-react'
+import { ArrowLeft, Droplet, BellRing, ChevronRight, FileSignature, Mail, MessageSquare, Receipt, Users } from 'lucide-react'
+import { cycleState, setCycleState, useStore } from '../../../mock/store'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 
 /** Patient notification preferences: which channel carries each kind of message. Required notices (care-team
@@ -14,6 +15,7 @@ const kinds: { key: string; label: string; descr: string; required?: boolean }[]
 ]
 
 export default function NotificationSettings() {
+  useStore()
   const [email, setEmail] = useState(true)
   const [sms, setSms] = useState(true)
   const [push, setPush] = useState(false)
@@ -32,6 +34,9 @@ export default function NotificationSettings() {
           ['/patient/payments', 'Payments & receipts', 'Next: $2,000 on Nov 1', <Receipt size={17} />],
           ['/patient/sharing', 'Share with someone who helps me', 'Sharing with 1 person', <Users size={17} />],
         ] as [string, string, string, React.ReactNode][]).map(([to, t, d, icon]) => <li key={t}><Link to={to} className="flex items-center gap-3 px-4 py-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">{icon}</span><span className="flex-1"><span className="block font-semibold text-sand-800">{t}</span><span className="block text-xs text-sand-500">{d}</span></span><ChevronRight size={16} className="text-sand-400" /></Link></li>)}</ul>
+
+        <div className="mt-6 eyebrow">What I track</div>
+        <div className="mt-2"><ChannelRow icon={<Droplet size={18} />} label="My cycle" descr={cycleState('P-0031') === 'tracking' ? 'Shown on your home screen and in the daily check-in' : 'Hidden · turn on to record your periods'} on={cycleState('P-0031') === 'tracking'} onChange={(v) => setCycleState('P-0031', v ? 'tracking' : 'none')} /></div>
 
         <h2 className="mt-7 font-display text-xl font-semibold text-sand-900">How should we reach you?</h2>
         <p className="mt-1 text-[15px] text-sand-600">Choose where each kind of message goes. Messages never include your health details; they tell you something is waiting in the app.</p>

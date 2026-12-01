@@ -27,13 +27,13 @@ export default function Cycle() {
     <PhoneFrame>
       <PatientTopBar title="My cycle" back={<Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>} />
       <div className="px-5 pb-8">
-        <h1 className="font-display text-2xl font-semibold text-sand-900">Do you currently have a menstrual cycle?</h1>
+        <h1 className="font-display text-2xl font-semibold text-sand-900">Would you like to track your menstrual cycle here?</h1>
         <p className="mt-1 text-[15px] text-sand-600">If you do, you can record your periods here. Your care team sees them next to your check-ins and treatments.</p>
         <div className="mt-4 space-y-2">
-          <Choice size="lg" label="Yes, I have periods" selected={false} onClick={() => setCycleState(ME, 'tracking')} />
-          <Choice size="lg" label="No, I do not have periods" selected={state === 'none'} onClick={() => setCycleState(ME, 'none')} />
+          <Choice size="lg" label="Yes, show My cycle" selected={false} onClick={() => setCycleState(ME, 'tracking')} />
+          <Choice size="lg" label="No, do not show it" selected={state === 'none'} onClick={() => setCycleState(ME, 'none')} />
         </div>
-        {state === 'none' && <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-sm text-sand-700">Saved. We will not ask again. You can change this here at any time.</p>}
+        {state === 'none' && <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-sm text-sand-700">Saved. My cycle is hidden. You can turn it on again in Settings.</p>}
         <Link to="/patient/home" className="btn-secondary mt-5 w-full">Back to my program</Link>
       </div>
     </PhoneFrame>
@@ -83,7 +83,7 @@ export default function Cycle() {
             {p.note && <p className="mt-2 text-sm text-sand-600">{p.note}</p>}
           </li>) })}</ul>
 
-        <button onClick={() => setCycleState(ME, 'unset')} className="btn-ghost mt-5 w-full text-sm">I no longer have periods</button>
+        <button onClick={() => setCycleState(ME, 'none')} className="btn-ghost mt-5 w-full text-sm">Stop showing My cycle</button>
         <div className="mt-2"><ToConfirm>which patients are asked, and whether flow is recorded per day or per period</ToConfirm></div>
       </div>
     </PhoneFrame>

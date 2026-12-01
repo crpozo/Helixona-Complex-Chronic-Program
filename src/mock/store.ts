@@ -190,7 +190,7 @@ let periods: Period[] = [
   { id: 'PD-6', patientId: 'P-0043', start: '2026-09-20', end: '2026-09-25', flow: 'Light', recorded: 'Sep 25, 2026' },
   { id: 'PD-5', patientId: 'P-0043', start: '2026-08-22', end: '2026-08-27', flow: 'Medium', recorded: 'Aug 27, 2026' },
 ]
-const cycle: Record<string, 'unset' | 'tracking' | 'none'> = { 'P-0031': 'tracking', 'P-0043': 'tracking' }
+const cycle: Record<string, 'unset' | 'tracking' | 'none'> = { 'P-0043': 'tracking' }
 export const cycleState = (patientId: string) => cycle[patientId] ?? 'unset'
 export function setCycleState(patientId: string, v: 'unset' | 'tracking' | 'none') { cycle[patientId] = v; emit() }
 export const periodsFor = (patientId: string) => periods.filter((p) => p.patientId === patientId).sort((a, b) => b.start.localeCompare(a.start))

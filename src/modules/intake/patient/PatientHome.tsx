@@ -6,8 +6,11 @@ import { MonitoringNotice } from '../../../components/ui'
 import { getPathway, pathwayLabel } from '../../../mock/questionnaire'
 import { Actors, Roadmap } from '../../../components/Roadmap'
 import { myPlan } from '../../../mock/roadmap'
+import { cycleState, setCycleState, useStore } from '../../../mock/store'
 
+const ME = 'P-0031'
 export default function PatientHome() {
+  useStore()
   const [flare, setFlare] = useState<'Flare' | 'Crash' | null>('Flare')
   /* Once a month the app asks the patient to confirm the medication list. Dismissing it hides it for this visit. */
   const [medPrompt, setMedPrompt] = useState(() => { try { return sessionStorage.getItem('hlx-med-prompt') !== 'off' } catch { return true } })
@@ -73,6 +76,16 @@ export default function PatientHome() {
             </Link></li>))}</ul>
         </>}
 
+        {cycleState(ME) === 'unset' && (
+          <div className="card mt-4 p-4">
+            <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sand-100 text-sand-700"><Droplet size={17} /></span>
+              <div className="flex-1"><div className="font-semibold text-sand-900">Would you like to track your menstrual cycle here?</div><p className="text-sm text-sand-600">If you have periods, you can record when they start and stop and how heavy they are. It is optional, and you can turn it on or off later in Settings.</p></div></div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button onClick={() => setCycleState(ME, 'tracking')} className="btn-primary px-2 py-2 text-[11px]">Yes, show it</button>
+              <button onClick={() => setCycleState(ME, 'none')} className="btn-secondary px-2 py-2 text-[11px]">No, thank you</button>
+            </div>
+          </div>
+        )}
         {flare && (
           <div className="card mt-4 p-4">
             <div className="flex items-start gap-3"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${flare === 'Crash' ? 'bg-sand-900 text-teal-300' : 'bg-bad-100 text-bad-700'}`}>{flare === 'Crash' ? <Zap size={17} /> : <Flame size={17} />}</span>
@@ -91,7 +104,7 @@ export default function PatientHome() {
         <ul className="mt-2 space-y-2">
           {([
             ['/patient/plan', 'My Plan of Care', 'The full plan and what has changed over time', <ClipboardList size={16} />],
-            ['/patient/cycle', 'My cycle', 'Record when your period starts and stops, and how heavy it is', <Droplet size={16} />],
+            ...(cycleState(ME) === 'tracking' ? [['/patient/cycle', 'My cycle', 'Record when your period starts and stops, and how heavy it is', <Droplet size={16} />] as [string, string, string, React.ReactNode]] : []),
             ['/patient/intake', 'My questionnaire and forms', 'What you already sent us', <FileCheck2 size={16} />],
             ['/patient/settings', 'Settings', 'Membership, payments, sharing and notifications', <Settings size={16} />],
           ] as [string, string, string, React.ReactNode][]).map(([to, t, d, icon]) => (

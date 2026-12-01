@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronDown, Info } from 'lucide-react'
+import { cycleState } from '../../../mock/store'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { Choice, MonitoringNotice, ScaleSlider, VersionTag } from '../../../components/ui'
 
@@ -123,7 +124,7 @@ export default function Survey() {
             </div>) })}
         </div>
         <div className="mt-5 text-center text-xs text-sand-500">{answered} of {measures.length} answered · you can send without answering all of them · skipped questions are saved as skipped</div>
-        <Link to="/patient/cycle" className="mt-3 flex items-center justify-between rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm"><span><span className="block font-semibold text-sand-900">My cycle</span><span className="block text-sand-500">Record when your period starts and stops, and how heavy it is</span></span><ChevronDown size={16} className="-rotate-90 text-sand-400" /></Link>
+        {cycleState('P-0031') === 'tracking' && <Link to="/patient/cycle" className="mt-3 flex items-center justify-between rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm"><span><span className="block font-semibold text-sand-900">My cycle</span><span className="block text-sand-500">Record when your period starts and stops, and how heavy it is</span></span><ChevronDown size={16} className="-rotate-90 text-sand-400" /></Link>}
         <Link to="/patient/crash" className="btn-ghost mt-1 w-full text-sm">Report a flare or crash instead</Link>
         <button onClick={() => setStep('treatments')} className="btn-primary btn-lg mt-3 w-full">Next: recent treatments</button>
         <button onClick={() => nav('/patient/crash')} className="btn-ghost mt-2 w-full text-sm">Feeling much worse? Report a crash or flare</button>
