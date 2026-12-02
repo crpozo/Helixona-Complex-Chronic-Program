@@ -206,3 +206,18 @@ export function approveMembership(patientId: string, decision: (typeof approvalO
   approvals[patientId] = { decision, by: currentUser().name, when: nowStamp() }
   changeStatus(patientId, decision === 'Not ready for membership' ? 'Not ready for membership' : 'Program offered', decision)
 }
+
+/* ---------------- The patient's own calendar (Google or Microsoft) and their booked sessions ---------------- */
+export type CalendarKind = 'Google' | 'Microsoft'
+let patientCal: CalendarKind | null = null
+export const patientCalendar = () => patientCal
+export function connectPatientCalendar(k: CalendarKind | null) { patientCal = k; emit() }
+export interface MySession { id: string; what: string; when: string; where: string; status: string }
+let mySessions: MySession[] = [{ id: 'S-1', what: 'Hydrogen nano bath', when: 'Thu Oct 9 · 9:00 AM', where: 'Nano bath room 1 · 45 min', status: 'Confirmed' }]
+let lastCancelled: MySession | null = null
+export const patientSessions = () => mySessions
+export const cancelledSession = () => lastCancelled
+export function addPatientSession(x: Omit<MySession, 'id'>): string { const id = `S-${Date.now()}`; mySessions = [...mySessions, { ...x, id }]; lastCancelled = null; emit(); return id }
+export function cancelPatientSession(id: string) { lastCancelled = mySessions.find((x) => x.id === id) ?? null; mySessions = mySessions.filter((x) => x.id !== id); emit() }
+export function undoCancelSession() { if (lastCancelled) { mySessions = [...mySessions, lastCancelled]; lastCancelled = null; emit() } }
+export function dismissCancelled() { lastCancelled = null; emit() }

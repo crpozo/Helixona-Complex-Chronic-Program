@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Check, ChevronDown, Clock, Lock } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, ChevronDown, Clock, Lock, Undo2 } from 'lucide-react'
+import { addPatientSession, cancelPatientSession, cancelledSession, dismissCancelled, patientCalendar, patientSessions, undoCancelSession, useStore } from '../../../mock/store'
 import { CallClinic } from '../../../components/CallClinic'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { Notice, Pill } from '../../../components/ui'
@@ -12,6 +13,11 @@ import { myPlan, stageLabel } from '../../../mock/roadmap'
 export default function Booking() {
   const [view, setView] = useState<'list' | 'slots' | 'done'>('list')
   const [sel, setSel] = useState(modalities[0])
+  useStore()
+  const cal = patientCalendar(); const sessions = patientSessions(); const cancelled = cancelledSession()
+  const [bookedId, setBookedId] = useState<string | null>(null)
+  const [added, setAdded] = useState<string | null>(null)
+  const [undone, setUndone] = useState(false)
   const [slot, setSlot] = useState<string>()
   const [reviews, setReviews] = useState<string[]>([])
   const [planReview, setPlanReview] = useState(false)
@@ -28,17 +34,25 @@ export default function Booking() {
 
   if (view === 'done') return (
     <PhoneFrame>
-      <div className="flex flex-1 flex-col px-5 pt-16 pb-8 text-center">
+      <div className="flex flex-1 flex-col px-5 pt-14 pb-8 text-center">
         <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-ok-100 text-ok-700"><Check size={36} /></span>
         <h1 className="mt-5 font-display text-[26px] font-semibold text-sand-900">{plan[sel.id] === 'request' ? 'Request sent' : 'Reserved'}</h1>
         <p className="mt-2 text-sand-600">{sel.name} · {slot}</p>
-        <div className="card mt-6 p-4 text-left text-sm">
+        <div className="card mt-5 p-4 text-left text-sm">
           <div className="flex items-center justify-between"><span className="font-semibold">Status</span><Pill tone={plan[sel.id] === 'request' ? 'warn' : 'teal'}>{plan[sel.id] === 'request' ? 'Waiting for staff review' : 'Reserved · waiting for confirmation'}</Pill></div>
           <p className="mt-2 text-sand-600">{plan[sel.id] === 'request' ? 'A nurse reviews this request. Please allow 1–2 business days.' : 'Your spot is held. You\'ll get a text when it is confirmed in our clinic calendar, usually within a few minutes.'}</p>
           <div className="mt-3 border-t border-sand-100 pt-3"><div className="eyebrow mb-1">Before your session</div>{sel.prep}</div>
-          <div className="mt-3 text-xs text-sand-500">Cancel up to {sel.cancelWindowHours} hours before without charge.</div>
         </div>
-        <Link to="/patient/home" className="btn-primary btn-lg mt-8 w-full">Back to my program</Link>
+        <div className="card mt-3 p-4 text-left">
+          <div className="text-[15px] font-semibold text-sand-900">Add it to my calendar</div>
+          {cal
+            ? <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-ok-700"><Check size={15} /> Added to your {cal} calendar automatically</p>
+            : <><div className="mt-2 grid grid-cols-2 gap-2">{(['Google', 'Microsoft'] as const).map((k) => <button key={k} onClick={() => setAdded(k)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${added === k ? 'border-ok-600/40 bg-ok-100 text-ok-700' : 'border-sand-300 bg-white text-sand-800'}`}>{added === k ? `Added to ${k}` : `${k} Calendar`}</button>)}</div>
+              <Link to="/patient/settings" className="mt-2 block text-xs text-teal-700 underline">Connect my calendar so every session is added automatically</Link></>}
+        </div>
+        <button onClick={() => { if (bookedId) cancelPatientSession(bookedId); dismissCancelled(); setBookedId(null); setAdded(null); setSlot(undefined); setUndone(true); setView('list') }} className="btn-secondary btn-lg mt-4 w-full"><Undo2 size={17} /> Undo this booking</button>
+        <p className="mt-1 text-xs text-sand-500">One tap, no charge. You can also cancel later up to {sel.cancelWindowHours} hours before.</p>
+        <Link to="/patient/home" className="btn-primary btn-lg mt-4 w-full">Back to my program</Link>
       </div>
     </PhoneFrame>
   )
@@ -78,7 +92,7 @@ export default function Booking() {
             <button onClick={() => setHelpSent(true)} className="btn-primary mt-2 w-full">Send a note to the clinic</button></>}
           <CallClinic className="mt-2" label="Call the clinic to schedule" />
         </div>}
-        <button disabled={!slot} onClick={() => setView('done')} className="btn-primary btn-lg mt-6 w-full">{plan[sel.id] === 'request' ? 'Send request' : 'Reserve this time'}</button>
+        <button disabled={!slot} onClick={() => { setBookedId(addPatientSession({ what: sel.name, when: slot!, where: `${sel.location.split(' · ').pop()} · ${sel.duration} min`, status: plan[sel.id] === 'request' ? 'Requested' : 'Reserved' })); setUndone(false); setView('done') }} className="btn-primary btn-lg mt-6 w-full">{plan[sel.id] === 'request' ? 'Send request' : 'Reserve this time'}</button>
         <p className="mt-3 rounded-xl border border-dashed border-sand-300 px-3 py-2 text-xs text-sand-500"><strong>Sample availability.</strong> Real times come from the clinic calendar, with rooms, equipment and staff checked together. Sundays are never offered.</p>
       </div>
     </PhoneFrame>
@@ -91,9 +105,14 @@ export default function Booking() {
         <h1 className="font-display text-2xl font-semibold text-sand-900">Your sessions</h1>
         <p className="mt-1 text-sm text-sand-600">Only services in your Plan of Care can be booked. <Link to="/patient/plan" className="font-medium text-teal-700 underline">See my Plan of Care</Link></p>
         <div className="card mt-3 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-sand-900">{stageLabel(myPlan.stage)}</span><span className="text-xs text-sand-500">Your stage</span></div><div className="mt-2"><Roadmap current={myPlan.stage} compact /></div><p className="mt-2 text-xs text-sand-500">Services shown match your stage and your Plan of Care.</p></div>
+        {cancelled && <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-sand-900 px-4 py-3 text-sm text-white"><span><strong>Cancelled</strong> · {cancelled.what}, {cancelled.when}</span><button onClick={undoCancelSession} className="flex shrink-0 items-center gap-1.5 rounded-full bg-teal-400 px-3 py-1.5 text-xs font-semibold text-sand-900"><Undo2 size={13} /> Undo</button></div>}
+        {undone && !cancelled && <div className="mt-3 rounded-2xl bg-sand-100 px-4 py-3 text-sm text-sand-700">Booking undone. Nothing was charged.</div>}
         <div className="mt-4 eyebrow">Coming up</div>
         <ul className="mt-2 space-y-2">
-          <li className="card flex items-center gap-3 p-3.5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-50 text-teal-700"><CalendarDays size={16} /></span><span className="flex-1"><span className="block font-semibold text-sand-900">Nano bath · Thu Oct 9, 9:00 AM</span><span className="block text-xs text-sand-500">Nano bath room 1 · 45 min</span></span><Pill tone="ok">Confirmed</Pill></li>
+          {sessions.map((x) => <li key={x.id} className="card p-3.5">
+            <div className="flex items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700"><CalendarDays size={16} /></span><span className="flex-1"><span className="block font-semibold text-sand-900">{x.what} · {x.when}</span><span className="block text-xs text-sand-500">{x.where}{cal ? ` · in your ${cal} calendar` : ''}</span></span><Pill tone={x.status === 'Confirmed' ? 'ok' : 'teal'}>{x.status}</Pill></div>
+            <button onClick={() => { cancelPatientSession(x.id); setUndone(false) }} className="mt-2 text-sm font-medium text-bad-700 underline">Cancel this session</button>
+          </li>)}
           <li className="card flex items-center gap-3 p-3.5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-sand-100 text-sand-500"><Lock size={15} /></span><span className="flex-1"><span className="block font-semibold text-sand-900">Nurse practitioner visit · Thu Oct 9, 8:00 AM</span><span className="block text-xs text-sand-500">Insurance visit · booked by our office</span></span><Pill dot={false}>From clinic calendar</Pill></li>
         </ul>
         <div className="mt-5 eyebrow">Book a session for your plan of care</div>
