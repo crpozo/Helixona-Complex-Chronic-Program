@@ -9,6 +9,17 @@ import { modalities } from '../../../mock/program'
 import { Roadmap } from '../../../components/Roadmap'
 import { myPlan, stageLabel } from '../../../mock/roadmap'
 
+/** A calendar file (.ics) for one session. Only the treatment name, time and place go in; nothing about health. */
+function downloadIcs(what: string, when: string, where: string, minutes: number) {
+  const m = when.match(/([A-Za-z]{3}) (\d{1,2}) · (\d{1,2}):(\d{2}) (AM|PM)/)
+  const month = m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m[1]) : 9
+  const hour = m ? (Number(m[3]) % 12) + (m[5] === 'PM' ? 12 : 0) : 9
+  const start = new Date(2026, month, m ? Number(m[2]) : 9, hour, m ? Number(m[4]) : 0)
+  const stamp = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Helixona//Sessions//EN', 'BEGIN:VEVENT', `UID:${Date.now()}@helixona`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(start.getTime() + minutes * 60000))}`, `SUMMARY:Helixona · ${what}`, `LOCATION:Helixona · ${where}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); const a = document.createElement('a'); a.href = url; a.download = 'helixona-session.ics'; a.click(); URL.revokeObjectURL(url)
+}
+
 /** Demo patient is treated here as an Active member (P-0031) so the booking flow is visible. */
 export default function Booking() {
   const [view, setView] = useState<'list' | 'slots' | 'done'>('list')
@@ -47,7 +58,8 @@ export default function Booking() {
           <div className="text-[15px] font-semibold text-sand-900">Add it to my calendar</div>
           {cal
             ? <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-ok-700"><Check size={15} /> Added to your {cal} calendar automatically</p>
-            : <><div className="mt-2 grid grid-cols-2 gap-2">{(['Google', 'Microsoft'] as const).map((k) => <button key={k} onClick={() => setAdded(k)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${added === k ? 'border-ok-600/40 bg-ok-100 text-ok-700' : 'border-sand-300 bg-white text-sand-800'}`}>{added === k ? `Added to ${k}` : `${k} Calendar`}</button>)}</div>
+            : <><div className="mt-2 grid grid-cols-3 gap-2">{(['Google', 'Microsoft', 'Apple'] as const).map((k) => <button key={k} onClick={() => { setAdded(k); if (k === 'Apple') downloadIcs(sel.name, slot ?? '', sel.location, sel.duration) }} className={`rounded-xl border px-2 py-2.5 text-[13px] font-semibold leading-tight ${added === k ? 'border-ok-600/40 bg-ok-100 text-ok-700' : 'border-sand-300 bg-white text-sand-800'}`}>{added === k ? (k === 'Apple' ? 'File downloaded' : `Added to ${k}`) : k === 'Apple' ? 'Apple / iCal' : k}</button>)}</div>
+              <p className="mt-1.5 text-xs text-sand-500">Apple / iCal downloads a calendar file (.ics) that opens in Apple Calendar and most other calendars.</p>
               <Link to="/patient/settings" className="mt-2 block text-xs text-teal-700 underline">Connect my calendar so every session is added automatically</Link></>}
         </div>
         <button onClick={() => { if (bookedId) cancelPatientSession(bookedId); dismissCancelled(); setBookedId(null); setAdded(null); setSlot(undefined); setUndone(true); setView('list') }} className="btn-secondary btn-lg mt-4 w-full"><Undo2 size={17} /> Undo this booking</button>

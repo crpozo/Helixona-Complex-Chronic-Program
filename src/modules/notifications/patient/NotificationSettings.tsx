@@ -38,9 +38,9 @@ export default function NotificationSettings() {
         <div className="mt-6 eyebrow">My calendar</div>
         <div className="card mt-2 p-4">
           <p className="text-sm text-sand-600">Connect your own calendar and every session you book is added to it. If a session is cancelled or moved, your calendar is updated too.</p>
-          <div className="mt-3 space-y-2">{(['Google', 'Microsoft'] as const).map((k) => { const on = patientCalendar() === k; return (
-            <div key={k} className="flex items-center justify-between gap-3 rounded-xl border border-sand-200 px-3 py-2.5"><span><span className="block text-[15px] font-semibold text-sand-900">{k === 'Google' ? 'Google Calendar' : 'Microsoft Outlook calendar'}</span><span className="block text-xs text-sand-500">{on ? 'Connected · sessions are added automatically' : 'Not connected'}</span></span>
-              <button onClick={() => connectPatientCalendar(on ? null : k)} className={on ? 'btn-secondary px-3 py-1.5 text-[11px]' : 'btn-primary px-3 py-1.5 text-[11px]'}>{on ? 'Disconnect' : 'Connect'}</button></div>) })}</div>
+          <div className="mt-3 space-y-2">{(['Google', 'Microsoft', 'Apple'] as const).map((k) => { const on = patientCalendar() === k; return (
+            <div key={k} className="flex items-center justify-between gap-3 rounded-xl border border-sand-200 px-3 py-2.5"><span><span className="block text-[15px] font-semibold text-sand-900">{k === 'Google' ? 'Google Calendar' : k === 'Microsoft' ? 'Microsoft Outlook calendar' : 'Apple Calendar / iCal'}</span><span className="block text-xs text-sand-500">{on ? (k === 'Apple' ? 'Subscribed · sessions appear automatically' : 'Connected · sessions are added automatically') : k === 'Apple' ? 'Subscribe with a private calendar link' : 'Not connected'}</span></span>
+              <button onClick={() => connectPatientCalendar(on ? null : k)} className={on ? 'btn-secondary px-3 py-1.5 text-[11px]' : 'btn-primary px-3 py-1.5 text-[11px]'}>{on ? 'Disconnect' : k === 'Apple' ? 'Subscribe' : 'Connect'}</button></div>) })}</div>
           <p className="mt-2 text-xs text-sand-500">Only the treatment name, time and place are added. Nothing about your health goes into your calendar.</p>
         </div>
 

@@ -208,7 +208,7 @@ export function approveMembership(patientId: string, decision: (typeof approvalO
 }
 
 /* ---------------- The patient's own calendar (Google or Microsoft) and their booked sessions ---------------- */
-export type CalendarKind = 'Google' | 'Microsoft'
+export type CalendarKind = 'Google' | 'Microsoft' | 'Apple'
 let patientCal: CalendarKind | null = null
 export const patientCalendar = () => patientCal
 export function connectPatientCalendar(k: CalendarKind | null) { patientCal = k; emit() }
