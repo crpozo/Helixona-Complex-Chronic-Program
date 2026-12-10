@@ -29,13 +29,12 @@ const talk: { key: string; q: string; options: string[] }[] = [
   { key: 'Digestive comfort', q: 'How is your digestion today?', options: ['Comfortable', 'A little off', 'Uncomfortable', 'Very uncomfortable'] },
   { key: 'Activity', q: 'Did you do anything today I should note? A walk, a trip, a treatment somewhere else? You can say it or type it.', options: ['Nothing to add', 'I went for a walk', 'I travelled'] },
 ]
-const quick = ['Do my daily check-in', "I'm not feeling well", 'Record a measurement', 'Book a session', 'Cancel my next session', 'Update my medications', 'Upload a document', 'Show my data', 'What happens in Step 3?', 'When is my next payment?']
 
 export default function Assistant() {
   useStore(); useTracking()
   const nav = useNavigate()
   const [params] = useSearchParams()
-  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'ai', text: "Hi Marisol, I'm Soli, your Helixona companion. Tell me what you need and I'll take care of it, or pick something below." }])
+  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'ai', text: "Hi Marisol, I'm Soli, your Helixona companion. Tell me what you need and I'll take care of it." }])
   const [text, setText] = useState('')
   const [step, setStep] = useState(-1)
   const [got, setGot] = useState<Record<string, string>>({})
@@ -124,7 +123,7 @@ export default function Assistant() {
 
         {step >= 0 && last.options
           ? <div className="mt-3"><div className="mb-1.5 text-[11px] text-sand-500">Question {step + 1} of {talk.length} · tap an answer, or say it with the microphone</div><div className="flex flex-wrap gap-1.5">{last.options.map((o) => <button key={o} onClick={() => answerTalk(o)} className="min-w-[44px] rounded-full border border-teal-500 bg-white px-3.5 py-2 text-sm font-semibold text-sand-900 hover:bg-teal-50">{o}</button>)}<button onClick={() => { setStep(-1); say({ who: 'ai', text: 'No problem, we can finish it later.', links: [['Fill in the form instead', '/patient/survey']] }) }} className="rounded-full px-3 py-2 text-sm text-sand-500 underline">Stop</button></div></div>
-          : <div className="mt-3 flex flex-wrap gap-1.5">{quick.map((q) => <button key={q} onClick={() => ask(q)} className="rounded-full border border-sand-300 bg-white px-3 py-1.5 text-xs text-sand-700 hover:border-teal-400">{q}</button>)}</div>}
+          : null}
         <form onSubmit={(e) => { e.preventDefault(); ask(text) }} className="mt-3 flex gap-2"><input className="input text-[16px]" placeholder={step >= 0 ? 'Or answer in your own words…' : 'Tell Soli what you need…'} data-mic="on" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim()} className="btn-primary px-4"><Send size={16} /></button></form>
         <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-xs leading-relaxed text-sand-600">Soli is an AI companion, not a clinician. She does not give medical advice and nobody reads this chat live. In an emergency call 911.</p>
         <CallClinic className="mt-3" />
