@@ -2,7 +2,7 @@
  *  across it, a warm glow and glowing sparkles around it. Purely decorative; all movement stops when the device
  *  asks for less motion. `quiet` is the small still version used next to messages and on buttons. */
 const wave = (amp: number, y: number) => { let d = `M0 ${y}`; for (let i = 0; i < 8; i++) d += ` q 12.5 ${i % 2 ? amp : -amp} 25 0`; return d }
-const sparkles: [number, number, number, number][] = [[4, 10, 0.17, 0], [92, 4, 0.13, 0.7], [103, 52, 0.15, 1.5], [-4, 64, 0.12, 2.1], [78, 99, 0.11, 1.1], [28, -5, 0.09, 1.8], [106, 26, 0.08, 0.3], [14, 97, 0.1, 2.6], [52, 107, 0.07, 0.5], [-7, 34, 0.08, 1.3]]
+const sparkles: [number, number, number, number][] = [[6, 10, 0.13, 0], [101, 46, 0.16, 1.2], [80, 99, 0.1, 2.2], [-3, 62, 0.09, 0.6]]
 
 export function CompanionOrb({ size = 96, active = false, quiet = false }: { size?: number; active?: boolean; quiet?: boolean }) {
   return (

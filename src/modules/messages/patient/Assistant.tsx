@@ -34,7 +34,7 @@ export default function Assistant() {
   useStore(); useTracking()
   const nav = useNavigate()
   const [params] = useSearchParams()
-  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'ai', text: "Hi Marisol, I'm Soli, your Helixona companion. Tell me what you need and I'll take care of it." }])
+  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'ai', text: "Hi Marisol, I'm Soli. Today's check-in is not done yet, two pages of your lab report are still missing, and your monthly medication check-in is due. Where would you like to start?", acts: [['Do my check-in', 'checkin']], links: [['Upload the lab pages', '/patient/uploads'], ['Review my medications', '/patient/medications']] }])
   const [text, setText] = useState('')
   const [step, setStep] = useState(-1)
   const [got, setGot] = useState<Record<string, string>>({})
@@ -72,7 +72,7 @@ export default function Assistant() {
   }
 
   const act = (key: string) => {
-    if (key === 'talk') return startTalk()
+    if (key === 'talk' || key === 'checkin') return startTalk()
     if (key === 'form') return nav('/patient/survey')
     if (key === 'save') { setSaved(true); if (got.Activity === 'I went for a walk') addEntry('workout', nowLocal(), { type: 'Walking', minutes: '20', exertion: 'Light' }, { note: 'From a conversation with Soli' }); return say({ who: 'ai', text: "Saved. Your care team will see today's check-in during clinic hours. Thank you for telling me.", links: [['Show my data', '/patient/data']] }) }
     if (key === 'cancel') { const s = patientSessions()[0]; if (!s) return; cancelPatientSession(s.id); return say({ who: 'ai', text: `Done. I cancelled ${s.what} on ${s.when}. Changed your mind?`, acts: [['Undo', 'undo']], links: [['Book another time', '/patient/book']] }) }
@@ -99,12 +99,6 @@ export default function Assistant() {
   }
 
   askRef.current = ask
-  const today: [string, string, string][] = [
-    ['Daily check-in', 'Not done yet today', 'Do my daily check-in'],
-    ['Lab report', 'Pages 3–4 are still missing', 'Upload a document'],
-    ['Medications', 'Monthly check-in is due', 'Update my medications'],
-    ...(patientSessions()[0] ? [['Next session', `${patientSessions()[0].what} · ${patientSessions()[0].when}`, 'Book a session'] as [string, string, string]] : []),
-  ]
   const last = msgs[msgs.length - 1]
   const useNormally = () => { setPatientMode('classic'); nav('/patient/home') }
 
@@ -116,10 +110,8 @@ export default function Assistant() {
         <div className="flex flex-col items-center pb-2 pt-2 text-center">
           <h1 className="font-display text-[28px] font-semibold leading-tight text-sand-900">Good evening, <span className="text-[#a8843f]">Marisol</span></h1>
           <div className="mt-8 mb-7"><CompanionOrb size={184} active={busy || listening} /></div>
-          <div className="text-xs text-sand-500">{sound ? 'Soli · voice on, she reads her answers aloud' : 'Soli · your Helixona AI companion'}</div>
         </div>
 
-        {msgs.length === 1 && <div className="card mt-3 divide-y divide-sand-200">{today.map(([t, d, q]) => <button key={t} onClick={() => ask(q)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left"><span className="flex-1"><span className="block text-xs text-sand-500">{t}</span><span className="block text-sm font-semibold text-sand-900">{d}</span></span><ArrowRight size={15} className="text-sand-400" /></button>)}</div>}
 
         <div className="mt-3 flex-1 space-y-2.5">
           {msgs.map((m, i) => <div key={i} className={`flex ${m.who === 'me' ? 'justify-end' : 'items-end justify-start gap-2'}`}>

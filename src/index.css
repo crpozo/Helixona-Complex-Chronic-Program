@@ -138,11 +138,11 @@ select.input:disabled { cursor: not-allowed; opacity: 0.6; }
 .orb { position: absolute; inset: 0; border-radius: 9999px; overflow: hidden; background: #c9a55c; isolation: isolate;
   box-shadow: 0 calc(var(--orb) * .12) calc(var(--orb) * .3) calc(var(--orb) * -.08) rgba(138,106,44,.65), 0 0 0 1px rgba(255,246,216,.5);
   animation: orb-breathe 5s ease-in-out infinite; }
-.orb-blob { position: absolute; border-radius: 9999px; filter: blur(calc(var(--orb) * .085)); will-change: transform; }
-.orb-blob.b1 { width: 78%; height: 78%; left: -14%; top: -16%; background: #fff8de; animation: orb-drift-1 9s ease-in-out infinite; }
-.orb-blob.b2 { width: 70%; height: 74%; left: 46%; top: 2%; background: #7d5c1f; animation: orb-drift-2 11s ease-in-out infinite; }
-.orb-blob.b3 { width: 66%; height: 62%; left: 2%; top: 50%; background: #f0d48a; animation: orb-drift-3 13s ease-in-out infinite; }
-.orb-blob.b4 { width: 50%; height: 50%; left: 38%; top: 52%; background: #a47a30; animation: orb-drift-1 15s ease-in-out infinite reverse; }
+.orb-blob { position: absolute; border-radius: 9999px; }
+.orb-blob.b1 { width: 110%; height: 110%; left: -32%; top: -34%; background: radial-gradient(closest-side, #fff8de 0%, #fff8de 22%, transparent 100%); animation: orb-drift-1 9s ease-in-out infinite; }
+.orb-blob.b2 { width: 100%; height: 104%; left: 34%; top: -12%; background: radial-gradient(closest-side, #7d5c1f 0%, #7d5c1f 22%, transparent 100%); animation: orb-drift-2 11s ease-in-out infinite; }
+.orb-blob.b3 { width: 96%; height: 92%; left: -14%; top: 36%; background: radial-gradient(closest-side, #f0d48a 0%, #f0d48a 22%, transparent 100%); animation: orb-drift-3 13s ease-in-out infinite; }
+.orb-blob.b4 { width: 80%; height: 80%; left: 26%; top: 38%; background: radial-gradient(closest-side, #a47a30 0%, #a47a30 22%, transparent 100%); animation: orb-drift-1 15s ease-in-out infinite reverse; }
 .orb-active .orb-blob { animation-duration: 3.2s; }
 .orb-rim { position: absolute; inset: 0; border-radius: 9999px; box-shadow: inset 0 calc(var(--orb) * -.07) calc(var(--orb) * .16) rgba(96,70,20,.45), inset 0 calc(var(--orb) * .05) calc(var(--orb) * .12) rgba(255,252,238,.7); }
 .orb-waves { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; mix-blend-mode: soft-light; }
