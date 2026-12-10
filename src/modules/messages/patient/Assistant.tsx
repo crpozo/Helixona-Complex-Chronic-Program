@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, LayoutGrid, Send, Settings, UserRound, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, LayoutGrid, Send, Settings, Volume2, VolumeX } from 'lucide-react'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { CallClinic } from '../../../components/CallClinic'
 import { CompanionOrb } from '../../../components/CompanionOrb'
@@ -127,8 +127,7 @@ export default function Assistant() {
           : <div className="mt-3 flex flex-wrap gap-1.5">{quick.map((q) => <button key={q} onClick={() => ask(q)} className="rounded-full border border-sand-300 bg-white px-3 py-1.5 text-xs text-sand-700 hover:border-teal-400">{q}</button>)}</div>}
         <form onSubmit={(e) => { e.preventDefault(); ask(text) }} className="mt-3 flex gap-2"><input className="input text-[16px]" placeholder={step >= 0 ? 'Or answer in your own words…' : 'Tell Soli what you need…'} data-mic="on" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim()} className="btn-primary px-4"><Send size={16} /></button></form>
         <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-xs leading-relaxed text-sand-600">Soli is an AI companion, not a clinician. She does not give medical advice and nobody reads this chat live. In an emergency call 911.</p>
-        <Link to="/patient/messages" className="btn-secondary mt-3 w-full"><UserRound size={15} /> Switch to a person at the clinic</Link>
-        <CallClinic className="mt-2" />
+        <CallClinic className="mt-3" />
         {patientMode() === 'companion'
           ? <button onClick={useNormally} className="btn-ghost mt-2 w-full"><LayoutGrid size={15} /> Use the app normally</button>
           : <button onClick={() => setPatientMode('companion')} className="btn-ghost mt-2 w-full">Make Soli my home screen</button>}
