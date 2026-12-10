@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, LayoutGrid, Send, Settings, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, LayoutGrid, Mic, MicOff, Send, Settings, Volume2, VolumeX } from 'lucide-react'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { CallClinic } from '../../../components/CallClinic'
 import { CompanionOrb } from '../../../components/CompanionOrb'
@@ -42,6 +42,18 @@ export default function Assistant() {
   const [sound, setSound] = useState(false)
   const [busy, setBusy] = useState(false)
   const end = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLInputElement>(null)
+  const [listening, setListening] = useState(false)
+  const rec = useRef<{ stop: () => void } | null>(null)
+  const askRef = useRef<(q: string) => void>(() => {})
+  /* The mic uses the phone's own speech recognition where there is one; otherwise it opens the keyboard. */
+  const toggleMic = () => {
+    if (listening) { rec.current?.stop(); setListening(false); return }
+    const W = window as unknown as Record<string, new () => { lang: string; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void }>
+    const SR = W.SpeechRecognition ?? W.webkitSpeechRecognition
+    if (!SR) { box.current?.focus(); return }
+    try { const r = new SR(); r.lang = 'en-US'; r.onresult = (e) => askRef.current(e.results[0][0].transcript); r.onend = () => setListening(false); r.onerror = () => setListening(false); r.start(); rec.current = r; setListening(true) } catch { box.current?.focus() }
+  }
   const started = useRef(false)
   const say = (m: Msg) => {
     setBusy(true); setTimeout(() => setBusy(false), 1400)
@@ -86,6 +98,7 @@ export default function Assistant() {
     say(faq[q] ?? fallback)
   }
 
+  askRef.current = ask
   const today: [string, string, string][] = [
     ['Daily check-in', 'Not done yet today', 'Do my daily check-in'],
     ['Lab report', 'Pages 3–4 are still missing', 'Upload a document'],
@@ -100,10 +113,10 @@ export default function Assistant() {
       <PatientTopBar title="Soli · your companion" back={patientMode() === 'companion' ? <Link to="/patient/settings" aria-label="Settings" className="btn-ghost px-2 py-1 text-sm"><Settings size={16} /></Link> : <Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>}
         right={<button onClick={() => { if (sound) try { window.speechSynthesis?.cancel() } catch { /* ignore */ } setSound(!sound) }} aria-pressed={sound} aria-label={sound ? 'Turn Soli’s voice off' : 'Turn Soli’s voice on'} className="btn-ghost px-2 py-1 text-sm">{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>} />
       <div className="flex flex-1 flex-col px-5 pb-5">
-        <div className="flex flex-col items-center pb-1 pt-3 text-center">
-          <CompanionOrb size={104} active={busy} />
-          <div className="mt-4 font-display text-[26px] font-semibold leading-none text-sand-900">Soli</div>
-          <div className="mt-1 text-xs text-sand-500">{sound ? 'Voice on · Soli reads her answers aloud' : 'Your Helixona AI companion'}</div>
+        <div className="flex flex-col items-center pb-2 pt-2 text-center">
+          <h1 className="font-display text-[28px] font-semibold leading-tight text-sand-900">Good evening, <span className="text-[#a8843f]">Marisol</span></h1>
+          <div className="mt-8 mb-7"><CompanionOrb size={184} active={busy || listening} /></div>
+          <div className="text-xs text-sand-500">{sound ? 'Soli · voice on, she reads her answers aloud' : 'Soli · your Helixona AI companion'}</div>
         </div>
 
         {msgs.length === 1 && <div className="card mt-3 divide-y divide-sand-200">{today.map(([t, d, q]) => <button key={t} onClick={() => ask(q)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left"><span className="flex-1"><span className="block text-xs text-sand-500">{t}</span><span className="block text-sm font-semibold text-sand-900">{d}</span></span><ArrowRight size={15} className="text-sand-400" /></button>)}</div>}
@@ -124,7 +137,11 @@ export default function Assistant() {
         {step >= 0 && last.options
           ? <div className="mt-3"><div className="mb-1.5 text-[11px] text-sand-500">Question {step + 1} of {talk.length} · tap an answer, or say it with the microphone</div><div className="flex flex-wrap gap-1.5">{last.options.map((o) => <button key={o} onClick={() => answerTalk(o)} className="min-w-[44px] rounded-full border border-teal-500 bg-white px-3.5 py-2 text-sm font-semibold text-sand-900 hover:bg-teal-50">{o}</button>)}<button onClick={() => { setStep(-1); say({ who: 'ai', text: 'No problem, we can finish it later.', links: [['Fill in the form instead', '/patient/survey']] }) }} className="rounded-full px-3 py-2 text-sm text-sand-500 underline">Stop</button></div></div>
           : null}
-        <form onSubmit={(e) => { e.preventDefault(); ask(text) }} className="mt-3 flex gap-2"><input className="input text-[16px]" placeholder={step >= 0 ? 'Or answer in your own words…' : 'Tell Soli what you need…'} data-mic="on" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim()} className="btn-primary px-4"><Send size={16} /></button></form>
+        <div className="mt-4 flex flex-col items-center">
+          <div className="flex items-center gap-1.5 text-sm text-sand-500"><span className={`h-1.5 w-1.5 rounded-full ${listening ? 'bg-[#a8843f]' : 'bg-sand-400'}`} />{listening ? 'Listening… tap again when you are done' : 'Tap the mic to talk'}</div>
+          <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to Soli'} className={`mt-2 flex h-16 w-16 items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{listening ? <MicOff size={24} /> : <Mic size={24} />}</button>
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); ask(text) }} className="mt-4 flex gap-2"><input ref={box} className="input text-[16px]" placeholder={step >= 0 ? 'Or type your answer…' : 'Or type what you need…'} value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim()} className="btn-primary px-4"><Send size={16} /></button></form>
         <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-xs leading-relaxed text-sand-600">Soli is an AI companion, not a clinician. She does not give medical advice and nobody reads this chat live. In an emergency call 911.</p>
         <CallClinic className="mt-3" />
         {patientMode() === 'companion'
