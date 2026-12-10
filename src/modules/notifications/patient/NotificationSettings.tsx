@@ -39,7 +39,7 @@ export default function NotificationSettings() {
 
         <div className="mt-6 eyebrow">How I use the app</div>
         <div className="card mt-2 p-4">
-          <div className="flex items-center gap-3"><CompanionOrb size={40} quiet /><p className="flex-1 text-sm text-sand-600">Soli is your AI companion. She can be your home screen, or stay one tap away while you use the regular screens.</p></div>
+          <div className="flex items-center gap-3"><CompanionOrb size={40} quiet /><p className="flex-1 text-sm text-sand-600">Soli is your AI companion. Soli can be your home screen, or stay one tap away while you use the regular screens.</p></div>
           <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-sand-100 p-1">{([['companion', 'Soli guides me'], ['classic', 'Use the app normally']] as const).map(([k, l]) => <button key={k} onClick={() => setPatientMode(k)} aria-pressed={patientMode() === k} className={`rounded-full px-2 py-2 text-xs font-semibold ${patientMode() === k ? 'bg-sand-900 text-white' : 'text-sand-600'}`}>{l}</button>)}</div>
           <Link to="/patient/home" className="mt-3 inline-block text-xs font-semibold text-sand-900 underline">Go to my home screen</Link>
         </div>

@@ -11,8 +11,8 @@ ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 
 echo "== 1. AssemblyAI key (typed here, stored in Secrets Manager, never shown) =="
 if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
-  read -r -p "A key is already stored. Replace it? [y/N] " A
-  if [[ "$A" == "y" ]]; then read -r -s -p "AssemblyAI API key: " K; echo; aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$K" >/dev/null; fi
+  echo "A key is already stored; keeping it. (To replace it, run with REPLACE_KEY=1.)"
+  if [[ "${REPLACE_KEY:-}" == "1" ]]; then read -r -s -p "AssemblyAI API key: " K; echo; aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$K" >/dev/null; fi
 else
   read -r -s -p "AssemblyAI API key: " K; echo
   aws secretsmanager create-secret --name "$SECRET" --secret-string "$K" >/dev/null
@@ -61,6 +61,8 @@ echo "== 5. Test =="
 sleep 5
 echo -n "Speech token: "; curl -s -X POST "${URL}token" -H "origin: https://crpozo.github.io" | cut -c1-60; echo
 echo -n "Soli answers: "; curl -s -X POST "${URL}reply" -H "origin: https://crpozo.github.io" -H "content-type: application/json" -d '{"voice":false,"messages":[{"role":"user","text":"Hi Soli, when is my next session?"}]}' | cut -c1-300; echo
+echo -n "Soli speaks:  "; curl -s -X POST "${URL}reply" -H "origin: https://crpozo.github.io" -H "content-type: application/json" -d '{"voice":true,"messages":[{"role":"user","text":"Say hello in five words."}]}' | grep -q '"audio":"' && echo "voice ok" || echo "NO VOICE"
+echo; echo "Last messages from the service (empty is good):"; aws logs tail "/aws/lambda/$NAME" --since 3m 2>/dev/null | grep -E "assemblyai|llm gateway|polly|error" | tail -6 || true
 echo
 echo "If 'Soli answers' shows an error, these are the Claude models this account can call:"
 aws bedrock list-inference-profiles --query "inferenceProfileSummaries[?contains(inferenceProfileId,'anthropic')].inferenceProfileId" --output text 2>/dev/null || true

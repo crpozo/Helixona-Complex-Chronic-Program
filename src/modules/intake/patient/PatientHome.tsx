@@ -35,9 +35,9 @@ export default function PatientHome() {
         <h1 className="mt-8 text-center font-display text-[28px] font-semibold leading-tight text-sand-900">How would you like to use Helixona?</h1>
         <p className="mt-2 text-center text-[15px] text-sand-600">Both ways do the same things. You can switch at any time in Settings.</p>
         <button onClick={() => setPatientMode('companion')} className="card mt-6 flex items-center gap-3 border-teal-500 p-4 text-left">
-          <CompanionOrb size={44} quiet /><span className="flex-1"><span className="block text-[17px] font-semibold text-sand-900">Let Soli guide me</span><span className="block text-sm text-sand-600">Soli is your AI companion. Tell her what you need, by voice or text, and she takes care of the app for you.</span></span><ChevronRight size={18} className="text-sand-400" /></button>
+          <CompanionOrb size={44} quiet /><span className="flex-1"><span className="block text-[17px] font-semibold text-sand-900">Let Soli guide me</span><span className="block text-sm text-sand-600">Soli is your AI companion. Tell her what you need, by voice or text, and Soli takes care of the app for you.</span></span><ChevronRight size={18} className="text-sand-400" /></button>
         <button onClick={() => setPatientMode('classic')} className="card mt-3 flex items-center gap-3 p-4 text-left">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sand-100 text-sand-700"><LayoutGrid size={20} /></span><span className="flex-1"><span className="block text-[17px] font-semibold text-sand-900">Use the app normally</span><span className="block text-sm text-sand-600">Open each screen yourself. Soli stays one tap away if you want her.</span></span><ChevronRight size={18} className="text-sand-400" /></button>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sand-100 text-sand-700"><LayoutGrid size={20} /></span><span className="flex-1"><span className="block text-[17px] font-semibold text-sand-900">Use the app normally</span><span className="block text-sm text-sand-600">Open each screen yourself. Soli stays one tap away if you want help.</span></span><ChevronRight size={18} className="text-sand-400" /></button>
         <p className="mt-auto pt-6 text-center text-xs text-sand-500">Soli is an AI companion, not a clinician, and nobody reads the conversation live. In an emergency call 911.</p>
       </div>
     </PhoneFrame>
@@ -88,7 +88,7 @@ export default function PatientHome() {
           ))}
         </ul>
         <Link to="/patient/assistant" className="card mt-2.5 flex items-center gap-3.5 border-teal-400 p-3.5 transition-transform active:scale-[0.99]">
-          <CompanionOrb size={46} quiet /><span className="flex-1"><span className="block text-[15px] font-semibold leading-tight text-sand-900">Ask Helixona</span><span className="block text-xs text-sand-500">Soli, your AI companion · ask, or let her do it for you</span></span><ChevronRight size={18} className="text-sand-400" />
+          <CompanionOrb size={46} quiet /><span className="flex-1"><span className="block text-[15px] font-semibold leading-tight text-sand-900">Ask Helixona</span><span className="block text-xs text-sand-500">Soli, your AI companion · ask, or let Soli do it for you</span></span><ChevronRight size={18} className="text-sand-400" />
         </Link>
 
         {todos.length > 0 && <>

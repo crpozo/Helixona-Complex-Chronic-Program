@@ -1,6 +1,7 @@
 // Soli voice service (demo). One AWS Lambda behind a Function URL.
 //   POST /token  -> short-lived AssemblyAI streaming token (the API key stays in Secrets Manager)
-//   POST /reply  -> Soli's answer from Amazon Bedrock, plus the answer spoken by Amazon Polly (mp3, base64)
+//   POST /reply  -> Soli's answer (AssemblyAI LLM Gateway) plus the answer spoken by AssemblyAI text-to-speech,
+//                   voice "Montgomery" (mp3, base64). Amazon Bedrock and Polly are backups only.
 // No conversation is stored. Sample data only: do not use with real patient information until the
 // agreements with each provider are in place.
 import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager'
@@ -13,7 +14,7 @@ const polly = new PollyClient({})
 const ALLOWED = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)
 let apiKey
 
-const SYSTEM = `You are Soli, the AI companion inside the Helixona patient app (an integrative medicine clinic in Irvine, California). You are talking by voice with a patient named Marisol. Everything you write is spoken aloud.
+const SYSTEM = `You are Soli, the AI companion (warm, calm, male voice) inside the Helixona patient app (an integrative medicine clinic in Irvine, California). You are talking by voice with a patient named Marisol. Everything you write is spoken aloud.
 Speak warmly and briefly: one to three short sentences, plain words, no lists, no markdown, no emojis. Ask one question at a time.
 When the message is "(The patient just opened the app. Greet her.)", greet her by name in a sunny way (for example "Hello sunshine"), ask how she is feeling, and ask what she would like to do today.
 Once she has said what she would like or how she is, and the daily check-in is not done, gently recommend doing it now with you, by voice. Do not insist if she prefers something else.
@@ -31,14 +32,34 @@ async function key() {
   return apiKey
 }
 
+// Soli's voice: AssemblyAI text-to-speech (voice "Montgomery"). Amazon Polly is only a backup.
 async function speak(text) {
-  for (const VoiceId of [process.env.POLLY_VOICE || 'Danielle', 'Joanna']) {
-    try {
-      const r = await polly.send(new SynthesizeSpeechCommand({ Text: text, OutputFormat: 'mp3', VoiceId, Engine: 'neural' }))
-      return Buffer.from(await r.AudioStream.transformToByteArray()).toString('base64')
-    } catch (e) { console.log('polly', VoiceId, e.name) }
-  }
+  try {
+    const r = await fetch('https://tts.us.assemblyai.com/v1/speech', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' },
+      body: JSON.stringify({ text: text.slice(0, 4000), voice_id: process.env.VOICE_ID || 'aai-montgomery', language: 'english', encoding: 'mp3', bit_rate: 64000, stream: false }) })
+    if (r.ok) return Buffer.from(await r.arrayBuffer()).toString('base64')
+    console.log('assemblyai tts', r.status, (await r.text()).slice(0, 300))
+  } catch (e) { console.log('assemblyai tts', e.name, e.message) }
+  try {
+    const r = await polly.send(new SynthesizeSpeechCommand({ Text: text, OutputFormat: 'mp3', VoiceId: 'Matthew', Engine: 'neural' }))
+    return Buffer.from(await r.AudioStream.transformToByteArray()).toString('base64')
+  } catch (e) { console.log('polly', e.name) }
   return null
+}
+
+// Soli's answer: AssemblyAI LLM Gateway first; Amazon Bedrock only as a backup.
+async function think(merged) {
+  try {
+    const r = await fetch('https://llm-gateway.assemblyai.com/v1/chat/completions', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.GATEWAY_MODEL || 'claude-sonnet-4-6', max_tokens: 220, temperature: 0.5, messages: [{ role: 'system', content: SYSTEM }, ...merged.map((m) => ({ role: m.role, content: m.content[0].text }))] }) })
+    const d = await r.json()
+    const c = d?.choices?.[0]?.message?.content
+    const t = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x.text || '').join('') : ''
+    if (r.ok && t.trim()) return t.trim()
+    console.log('llm gateway', r.status, JSON.stringify(d).slice(0, 300))
+  } catch (e) { console.log('llm gateway', e.name, e.message) }
+  const out = await bedrock.send(new ConverseCommand({ modelId: process.env.MODEL_ID, system: [{ text: SYSTEM }], messages: merged, inferenceConfig: { maxTokens: 220, temperature: 0.5 } }))
+  return (out.output?.message?.content || []).map((c) => c.text || '').join('').trim()
 }
 
 export const handler = async (event) => {
@@ -61,8 +82,7 @@ export const handler = async (event) => {
       if (!messages.length) return json(400, { error: 'nothing to answer' })
       const merged = []
       for (const m of messages) { const last = merged[merged.length - 1]; if (last && last.role === m.role) last.content[0].text += '\n' + m.content[0].text; else merged.push(m) }
-      const out = await bedrock.send(new ConverseCommand({ modelId: process.env.MODEL_ID, system: [{ text: SYSTEM }], messages: merged, inferenceConfig: { maxTokens: 220, temperature: 0.5 } }))
-      const raw = (out.output?.message?.content || []).map((c) => c.text || '').join('').trim()
+      const raw = await think(merged)
       const tag = raw.match(/\[\[open:(\/patient\/[a-z]+)\]\]/)
       const text = raw.replace(/\[\[[^\]]*\]\]/g, '').trim()
       return json(200, { text, open: tag ? tag[1] : null, saved: raw.includes('[[checkin-saved]]'), audio: body.voice === false ? null : await speak(text) })

@@ -135,7 +135,7 @@ export default function Assistant() {
           {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send() }} className="mt-4 flex gap-2"><input className="input text-[16px]" placeholder="Or type instead…" aria-label="Type to Soli" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim() || thinking || speaking} className="btn-primary px-4"><Send size={16} /></button></form>
-        <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-xs leading-relaxed text-sand-600">Soli is an AI companion, not a clinician. She does not give medical advice and nobody listens to this conversation live. In an emergency call 911.</p>
+        <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-xs leading-relaxed text-sand-600">Soli is an AI companion, not a clinician. Soli does not give medical advice and nobody listens to this conversation live. In an emergency call 911.</p>
         <CallClinic className="mt-3" />
         {patientMode() === 'companion'
           ? <button onClick={() => { setPatientMode('classic'); nav('/patient/home') }} className="btn-ghost mt-2 w-full"><LayoutGrid size={15} /> Use the app normally</button>
