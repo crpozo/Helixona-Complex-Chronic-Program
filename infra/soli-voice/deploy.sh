@@ -62,7 +62,8 @@ sleep 5
 echo -n "Speech token: "; curl -s -X POST "${URL}token" -H "origin: https://crpozo.github.io" | cut -c1-60; echo
 echo -n "Soli answers: "; curl -s -X POST "${URL}reply" -H "origin: https://crpozo.github.io" -H "content-type: application/json" -d '{"voice":false,"messages":[{"role":"user","text":"Hi Soli, when is my next session?"}]}' | cut -c1-300; echo
 echo -n "Soli speaks:  "; curl -s -X POST "${URL}reply" -H "origin: https://crpozo.github.io" -H "content-type: application/json" -d '{"voice":true,"messages":[{"role":"user","text":"Say hello in five words."}]}' | grep -q '"audio":"' && echo "voice ok" || echo "NO VOICE"
-echo; echo "Last messages from the service (empty is good):"; aws logs tail "/aws/lambda/$NAME" --since 3m 2>/dev/null | grep -E "assemblyai|llm gateway|polly|error" | tail -6 || true
+echo -n "Voice alone:  "; curl -s -X POST "${URL}say" -H "origin: https://crpozo.github.io" -H "content-type: application/json" -d '{"text":"Hello sunshine."}' | grep -o '"by":"[^"]*"' || echo "NO VOICE"
+echo; echo "Last messages from the service (empty is good):"; aws logs tail "/aws/lambda/$NAME" --since 3m 2>/dev/null | grep -E "assemblyai|llm gateway|polly|error" | tail -14 || true
 echo
 echo "If 'Soli answers' shows an error, these are the Claude models this account can call:"
 aws bedrock list-inference-profiles --query "inferenceProfileSummaries[?contains(inferenceProfileId,'anthropic')].inferenceProfileId" --output text 2>/dev/null || true

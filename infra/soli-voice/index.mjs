@@ -33,33 +33,42 @@ async function key() {
 }
 
 // Soli's voice: AssemblyAI text-to-speech (voice "Montgomery"). Amazon Polly is only a backup.
+let spokenBy = null
 async function speak(text) {
+  spokenBy = null
   try {
     const r = await fetch('https://tts.us.assemblyai.com/v1/speech', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' },
       body: JSON.stringify({ text: text.slice(0, 4000), voice_id: process.env.VOICE_ID || 'aai-montgomery', language: 'english', encoding: 'mp3', bit_rate: 64000, stream: false }) })
-    if (r.ok) return Buffer.from(await r.arrayBuffer()).toString('base64')
+    if (r.ok) { spokenBy = 'assemblyai'; return Buffer.from(await r.arrayBuffer()).toString('base64') }
     console.log('assemblyai tts', r.status, (await r.text()).slice(0, 300))
   } catch (e) { console.log('assemblyai tts', e.name, e.message) }
   try {
     const r = await polly.send(new SynthesizeSpeechCommand({ Text: text, OutputFormat: 'mp3', VoiceId: 'Matthew', Engine: 'neural' }))
+    spokenBy = 'backup voice'
     return Buffer.from(await r.AudioStream.transformToByteArray()).toString('base64')
   } catch (e) { console.log('polly', e.name) }
   return null
 }
 
-// Soli's answer: AssemblyAI LLM Gateway first; Amazon Bedrock only as a backup.
+// Soli's answer: AssemblyAI LLM Gateway (the first model on the list that this account may use);
+// Amazon Bedrock only as a backup.
+const GATEWAY_MODELS = (process.env.GATEWAY_MODELS || 'claude-haiku-5-5,claude-haiku-4-5-20251001,claude-sonnet-4-6,gemini-2.5-flash,gpt-5-mini,qwen3.5-4b-32k-fast').split(',').map((x) => x.trim()).filter(Boolean)
+let goodModel
 async function think(merged) {
-  try {
-    const r = await fetch('https://llm-gateway.assemblyai.com/v1/chat/completions', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.GATEWAY_MODEL || 'claude-sonnet-4-6', max_tokens: 220, temperature: 0.5, messages: [{ role: 'system', content: SYSTEM }, ...merged.map((m) => ({ role: m.role, content: m.content[0].text }))] }) })
-    const d = await r.json()
-    const c = d?.choices?.[0]?.message?.content
-    const t = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x.text || '').join('') : ''
-    if (r.ok && t.trim()) return t.trim()
-    console.log('llm gateway', r.status, JSON.stringify(d).slice(0, 300))
-  } catch (e) { console.log('llm gateway', e.name, e.message) }
+  const messages = [{ role: 'system', content: SYSTEM }, ...merged.map((m) => ({ role: m.role, content: m.content[0].text }))]
+  for (const model of goodModel ? [goodModel] : GATEWAY_MODELS) {
+    try {
+      const r = await fetch('https://llm-gateway.assemblyai.com/v1/chat/completions', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 220, messages }) })
+      const d = await r.json()
+      const c = d?.choices?.[0]?.message?.content
+      const t = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x.text || '').join('') : ''
+      if (r.ok && t.trim()) { goodModel = model; return { text: t.trim(), model } }
+      console.log('llm gateway', model, r.status, JSON.stringify(d).slice(0, 240))
+    } catch (e) { console.log('llm gateway', model, e.name, e.message) }
+  }
+  goodModel = undefined
   const out = await bedrock.send(new ConverseCommand({ modelId: process.env.MODEL_ID, system: [{ text: SYSTEM }], messages: merged, inferenceConfig: { maxTokens: 220, temperature: 0.5 } }))
-  return (out.output?.message?.content || []).map((c) => c.text || '').join('').trim()
+  return { text: (out.output?.message?.content || []).map((c) => c.text || '').join('').trim(), model: 'backup' }
 }
 
 export const handler = async (event) => {
@@ -67,6 +76,10 @@ export const handler = async (event) => {
   if (ALLOWED.length && !ALLOWED.includes(origin)) return json(403, { error: 'origin not allowed' })
   const path = event.rawPath || '/'
   try {
+    if (path.endsWith('/say')) {
+      const t = String(JSON.parse(event.body || '{}').text || 'Hello sunshine.').slice(0, 200)
+      return json(200, { audio: await speak(t), by: spokenBy })
+    }
     if (path.endsWith('/token')) {
       const r = await fetch('https://token.assemblyai.com/v1/token', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' }, body: JSON.stringify({ product: 'streaming', expires_in_seconds: 60, max_session_duration_seconds: 300 }) })
       const d = await r.json()
@@ -82,10 +95,10 @@ export const handler = async (event) => {
       if (!messages.length) return json(400, { error: 'nothing to answer' })
       const merged = []
       for (const m of messages) { const last = merged[merged.length - 1]; if (last && last.role === m.role) last.content[0].text += '\n' + m.content[0].text; else merged.push(m) }
-      const raw = await think(merged)
+      const { text: raw, model } = await think(merged)
       const tag = raw.match(/\[\[open:(\/patient\/[a-z]+)\]\]/)
       const text = raw.replace(/\[\[[^\]]*\]\]/g, '').trim()
-      return json(200, { text, open: tag ? tag[1] : null, saved: raw.includes('[[checkin-saved]]'), audio: body.voice === false ? null : await speak(text) })
+      return json(200, { text, model, open: tag ? tag[1] : null, saved: raw.includes('[[checkin-saved]]'), audio: body.voice === false ? null : await speak(text) })
     }
     return json(404, { error: 'not found' })
   } catch (e) {
