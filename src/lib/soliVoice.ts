@@ -2,7 +2,7 @@
  *  spoken reply by Amazon Polly, all behind one address in the clinic's AWS account (see `infra/soli-voice`).
  *  The address is set once here after the service is deployed. Without it Soli falls back to the browser's own
  *  voice and a small set of built-in answers, so the demo never breaks. */
-const SOLI_VOICE_URL = ''
+const SOLI_VOICE_URL = 'https://lznfce52xbgmzazw22d5zoj2yy0eamjh.lambda-url.us-west-2.on.aws/'
 
 export const voiceUrl = (): string => {
   let v = SOLI_VOICE_URL
