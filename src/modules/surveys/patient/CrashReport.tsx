@@ -20,13 +20,19 @@ const emergencySigns = [
 const unsure = "I'm not sure if my symptoms are an emergency"
 const groups: [string, string[]][] = [
   ['Energy & thinking', ['Extreme fatigue', 'Brain fog', 'Headache / migraine', 'Difficulty sleeping']],
-  ['Heart & breathing', ['Heart racing / palpitations', 'Getting winded more easily with activity', 'Dizziness / lightheadedness']],
+  ['Heart & breathing', ['Heart racing / palpitations', 'Getting winded more easily with activity', 'Getting winded more easily with no activity', 'Dizziness / lightheadedness']],
   ['Pain & body', ['Increased pain', 'Muscle weakness', 'Joint pain / instability']],
   ['Immune & digestive', ['Rash / flushing / itching', 'Nausea', 'Stomach pain / diarrhea', 'Fever / chills']],
-  ['Other', ['Sensitivity to light, sound, or smells', 'Other symptom']],
+  ['Other', ['Sensitivity to light, sound, or smells', 'Challenges with temperature regulation', 'Other symptom']],
 ]
 /** Follow-up questions, shown only for the symptoms selected. `stop` answers end the report with the 911 screen. */
 const followUps: Record<string, { q: string; options: string[]; stop?: string[] }[]> = {
+  'Getting winded more easily with no activity': [
+    { q: 'Is it hard to breathe right now, or is it getting worse?', options: ['No, it comes and goes and then settles', 'It is hard to breathe right now', 'It is getting worse', "I'm not sure"], stop: ['It is hard to breathe right now', 'It is getting worse'] },
+  ],
+  'Challenges with temperature regulation': [
+    { q: 'What do you notice?', options: ['I feel too hot', 'I feel too cold', 'I swing between hot and cold', 'I sweat much more or much less than usual'] },
+  ],
   'Getting winded more easily with activity': [
     { q: 'When do you become winded?', options: ['Only during strenuous activity', 'During normal activities, like climbing stairs', 'During very light activity, like walking across a room', 'Even while resting'], stop: ['Even while resting'] },
     { q: 'Does resting help your breathing return to normal?', options: ['Yes, within a few minutes', 'Yes, but it takes longer than usual', 'No, it continues even after resting', "I'm not sure"], stop: ['No, it continues even after resting'] },

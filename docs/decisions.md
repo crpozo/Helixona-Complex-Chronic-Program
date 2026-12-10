@@ -40,3 +40,4 @@
 - "Dr. D." was replaced by "your provider" on patient screens and "the provider" / "Provider" on staff screens.
 - The interview calendar is described as Microsoft Teams (was Google).
 - A screenshot shared as an example of the admissions summary contained a real person's details; none of it was copied. The summary uses the same layout with sample data.
+- Dec 10, 2026: Soli (AI companion) with a first-visit choice between companion and regular app; health tracking, devices & watch, outside records, My data and a PDF health summary for the patient; two flare symptoms added. The clinic asked for a symptom about being winded without activity although §2 (Nov 12) says the report does not list shortness of breath: added as requested with a follow-up that stops the report and shows Call 911 when breathing is hard now or getting worse; flagged for the Medical Director.

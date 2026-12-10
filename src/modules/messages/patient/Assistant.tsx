@@ -1,39 +1,137 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Send, Sparkles, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Check, LayoutGrid, Send, Settings, UserRound, Volume2, VolumeX } from 'lucide-react'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { CallClinic } from '../../../components/CallClinic'
+import { CompanionOrb } from '../../../components/CompanionOrb'
+import { cancelPatientSession, patientSessions, undoCancelSession, useStore } from '../../../mock/store'
+import { addEntry, nowLocal, patientMode, setPatientMode, useTracking } from '../../../mock/tracking'
 
-/** "Ask anything" assistant for the patient. Answers questions about the program, the app and their plan in
- *  plain language. It never gives medical advice and always points to the care team or 911 when it should. */
-const suggestions = ['What happens in Step 3?', 'How do I prepare for a nano bath?', 'When is my next payment?', 'How do I reschedule a session?', 'I want to update my medications']
-/** Each answer can carry buttons that take the patient straight to the right screen, instead of describing where to tap. */
-interface Answer { text: string; links?: [string, string][] }
-const answers: Record<string, Answer> = {
-  'What happens in Step 3?': { text: 'Step 3 is "Identify Lead Actors". Your provider looks for the sources of your illness and decides which one to treat first. Yours right now are Mold (lead) and Lyme.', links: [['See my Plan of Care', '/patient/plan']] },
-  'How do I prepare for a nano bath?': { text: 'Drink water beforehand, avoid a heavy meal in the hour before, and bring a change of clothes. The session lasts 45 minutes. If you feel unwell that day, message the clinic before coming.', links: [['Book a nano bath', '/patient/book'], ['Message the clinic', '/patient/messages']] },
-  'When is my next payment?': { text: 'Your next membership payment is $2,000 on Nov 1, charged to the card on file.', links: [['Open payments & receipts', '/patient/payments']] },
-  'How do I reschedule a session?': { text: 'I can take you there. Choose the session and pick a new time. Changes less than 12 hours before the session need a call to the office.', links: [['Reschedule a session', '/patient/book']] },
-  'I want to update my medications': { text: 'Here is your list. Open an item to change how you are taking it, or add something new.', links: [['Open my medications', '/patient/medications']] },
+/** Soli, the patient's AI companion ("Ask Helixona"). It can run the app for the patient: it lists what is open
+ *  today, does the daily check-in as a conversation, records measurements, cancels a session with an undo, and
+ *  opens the right screen for everything else. It never gives medical advice and always points to the care team
+ *  or 911 when it should. The same things can always be done in the regular screens. */
+interface Msg { who: 'me' | 'ai'; text: string; links?: [string, string][]; acts?: [string, string][]; options?: string[] }
+const faq: Record<string, Msg> = {
+  'What happens in Step 3?': { who: 'ai', text: 'Step 3 is "Identify Lead Actors". Your provider looks for the sources of your illness and decides which one to treat first. Yours right now are Mold (lead) and Lyme.', links: [['See my Plan of Care', '/patient/plan']] },
+  'How do I prepare for a nano bath?': { who: 'ai', text: 'Drink water beforehand, avoid a heavy meal in the hour before, and bring a change of clothes. The session lasts 45 minutes. If you feel unwell that day, message the clinic before coming.', links: [['Book a nano bath', '/patient/book'], ['Message the clinic', '/patient/messages']] },
+  'When is my next payment?': { who: 'ai', text: 'Your next membership payment is $2,000 on Nov 1, charged to the card on file.', links: [['Open payments & receipts', '/patient/payments']] },
 }
-const fallback: Answer = { text: 'I can help with questions about your program, your sessions, payments and how to use this app. For anything about your symptoms or treatment, a person on your care team should answer.', links: [['Talk to a person', '/patient/messages'], ['Report a flare or crash', '/patient/crash']] }
+const fallback: Msg = { who: 'ai', text: 'I can help with your check-in, your sessions, your medications, your measurements and how to use this app. For anything about your symptoms or treatment, a person on your care team should answer.', links: [['Talk to a person', '/patient/messages'], ['Report a flare or crash', '/patient/crash']] }
+
+/** The daily check-in as a conversation. Same five categories as the form (draft wording until approved). */
+const talk: { key: string; q: string; options: string[] }[] = [
+  { key: 'Overall', q: 'Hello sunshine. How are you feeling today?', options: ['Good', 'Okay', 'Not great'] },
+  { key: 'Energy', q: 'How is your energy today? 0 is the worst, 10 is the best.', options: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+  { key: 'Physical comfort', q: 'And how comfortable does your body feel? 0 is the worst, 10 is the best.', options: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+  { key: 'Mental clarity', q: 'Do you have brain fog today?', options: ['No, my mind is clear', 'A little', 'Quite a bit', 'A lot'] },
+  { key: 'Sleep quality', q: 'How did you sleep last night?', options: ['Very well', 'Well', 'Okay', 'Poorly', 'Very poorly'] },
+  { key: 'Digestive comfort', q: 'How is your digestion today?', options: ['Comfortable', 'A little off', 'Uncomfortable', 'Very uncomfortable'] },
+  { key: 'Activity', q: 'Did you do anything today I should note? A walk, a trip, a treatment somewhere else? You can say it or type it.', options: ['Nothing to add', 'I went for a walk', 'I travelled'] },
+]
+const quick = ['Do my daily check-in', "I'm not feeling well", 'Record a measurement', 'Book a session', 'Cancel my next session', 'Update my medications', 'Upload a document', 'Show my data', 'What happens in Step 3?', 'When is my next payment?']
 
 export default function Assistant() {
-  const [msgs, setMsgs] = useState<{ who: 'me' | 'ai'; text: string; links?: [string, string][] }[]>([{ who: 'ai', text: 'Hi Marisol. Ask me anything about your program, your sessions or this app.' }])
+  useStore(); useTracking()
+  const nav = useNavigate()
+  const [params] = useSearchParams()
+  const [msgs, setMsgs] = useState<Msg[]>([{ who: 'ai', text: "Hi Marisol, I'm Soli, your Helixona companion. Tell me what you need and I'll take care of it, or pick something below." }])
   const [text, setText] = useState('')
-  const ask = (q: string) => { if (!q.trim()) return; setMsgs((m) => [...m, { who: 'me', text: q.trim() }, { who: 'ai', ...(answers[q.trim()] ?? fallback) }]); setText('') }
+  const [step, setStep] = useState(-1)
+  const [got, setGot] = useState<Record<string, string>>({})
+  const [saved, setSaved] = useState(false)
+  const [sound, setSound] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const end = useRef<HTMLDivElement>(null)
+  const started = useRef(false)
+  const say = (m: Msg) => {
+    setBusy(true); setTimeout(() => setBusy(false), 1400)
+    if (sound && m.who === 'ai') try { window.speechSynthesis?.cancel(); window.speechSynthesis?.speak(new SpeechSynthesisUtterance(m.text)) } catch { /* no voice on this device */ }
+    setMsgs((x) => [...x, m])
+  }
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs])
+  const startTalk = () => { setGot({}); setSaved(false); setStep(0); say({ who: 'ai', text: talk[0].q, options: talk[0].options }) }
+  useEffect(() => { if (params.get('talk') && !started.current) { started.current = true; startTalk() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const answerTalk = (a: string) => {
+    const s = talk[step]; const next = { ...got, [s.key]: a }; setGot(next)
+    setMsgs((x) => [...x, { who: 'me', text: a }])
+    if (step + 1 < talk.length) { setStep(step + 1); const n = talk[step + 1]; say({ who: 'ai', text: (step === 0 && a === 'Not great' ? "I'm sorry today is hard. Let's go gently. " : step === 0 ? 'Thank you. ' : '') + n.q, options: n.options }) }
+    else { setStep(-1); say({ who: 'ai', text: `Here is what I heard:\n${Object.entries(next).map(([k, v]) => `${k}: ${v}`).join('\n')}`, acts: [['Save my check-in', 'save'], ['Start over', 'talk']], links: [['Review it in the form', '/patient/survey'], ...(next.Overall === 'Not great' ? [['Report a flare or crash', '/patient/crash'] as [string, string]] : [])] }) }
+  }
+
+  const act = (key: string) => {
+    if (key === 'talk') return startTalk()
+    if (key === 'form') return nav('/patient/survey')
+    if (key === 'save') { setSaved(true); if (got.Activity === 'I went for a walk') addEntry('workout', nowLocal(), { type: 'Walking', minutes: '20', exertion: 'Light' }, { note: 'From a conversation with Soli' }); return say({ who: 'ai', text: "Saved. Your care team will see today's check-in during clinic hours. Thank you for telling me.", links: [['Show my data', '/patient/data']] }) }
+    if (key === 'cancel') { const s = patientSessions()[0]; if (!s) return; cancelPatientSession(s.id); return say({ who: 'ai', text: `Done. I cancelled ${s.what} on ${s.when}. Changed your mind?`, acts: [['Undo', 'undo']], links: [['Book another time', '/patient/book']] }) }
+    if (key === 'undo') { undoCancelSession(); return say({ who: 'ai', text: 'It is back on your schedule, same time and place.' }) }
+    if (key === 'keep') return say({ who: 'ai', text: 'Okay, I left it as it is.' })
+  }
+
+  const ask = (raw: string) => {
+    const q = raw.trim(); if (!q) return
+    setText('')
+    if (step >= 0) return answerTalk(q)
+    setMsgs((x) => [...x, { who: 'me', text: q }])
+    const l = q.toLowerCase()
+    if (l.includes('check-in') || l.includes('check in')) return say({ who: 'ai', text: 'Happy to. Would you like to talk it through with me, or fill in the form yourself?', acts: [['Talk with Soli', 'talk'], ['Fill in the form', 'form']] })
+    if (l.includes('not feeling') || l.includes('flare') || l.includes('crash') || l.includes('worse')) return say({ who: 'ai', text: "I'm sorry you're not feeling well. If you have chest pain, trouble breathing, or think this may be an emergency, call 911 now. Otherwise I can open the flare or crash report, or put you in touch with a person.", links: [['Report a flare or crash', '/patient/crash'], ['Message the clinic', '/patient/messages']] })
+    if (l.includes('measure') || l.includes('blood') || l.includes('weight') || l.includes('temperature')) return say({ who: 'ai', text: 'You can tell me out loud what you measured, or type it in.', links: [['Say it out loud', '/patient/tracking?voice=1'], ['Fill in a form', '/patient/tracking']] })
+    if (l.includes('cancel')) { const s = patientSessions()[0]; return say(s ? { who: 'ai', text: `Your next session is ${s.what}, ${s.when}. Shall I cancel it? You can undo it right after.`, acts: [['Yes, cancel it', 'cancel'], ['No, keep it', 'keep']] } : { who: 'ai', text: 'You have no upcoming sessions to cancel.', links: [['Book a session', '/patient/book']] }) }
+    if (l.includes('book') || l.includes('session') || l.includes('reschedule')) return say({ who: 'ai', text: 'Let me take you to the earliest times. Sessions are booked at least 2 hours ahead.', links: [['Book a session', '/patient/book']] })
+    if (l.includes('medication') || l.includes('supplement')) return say({ who: 'ai', text: 'Here is your list. Open an item to change how you are taking it, or add something new. Your monthly check-in is due.', links: [['Open my medications', '/patient/medications']] })
+    if (l.includes('upload') || l.includes('document') || l.includes('record')) return say({ who: 'ai', text: 'You can send a document from another doctor or clinic at any time.', links: [['Upload a document', '/patient/records']] })
+    if (l.includes('data') || l.includes('summary') || l.includes('pdf')) return say({ who: 'ai', text: 'Here is everything you have reported, and a one-page summary you can save as a PDF.', links: [['Show my data', '/patient/data'], ['My health summary (PDF)', '/patient/summary']] })
+    if (l.includes('watch') || l.includes('device')) return say({ who: 'ai', text: 'You can connect a watch or ring so sleep, steps and heart rate arrive by themselves.', links: [['Devices & watch', '/patient/devices']] })
+    say(faq[q] ?? fallback)
+  }
+
+  const today: [string, string, string][] = [
+    ['Daily check-in', 'Not done yet today', 'Do my daily check-in'],
+    ['Lab report', 'Pages 3–4 are still missing', 'Upload a document'],
+    ['Medications', 'Monthly check-in is due', 'Update my medications'],
+    ...(patientSessions()[0] ? [['Next session', `${patientSessions()[0].what} · ${patientSessions()[0].when}`, 'Book a session'] as [string, string, string]] : []),
+  ]
+  const last = msgs[msgs.length - 1]
+  const useNormally = () => { setPatientMode('classic'); nav('/patient/home') }
+
   return (
     <PhoneFrame>
-      <PatientTopBar title="Ask Helixona" back={<Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>} />
+      <PatientTopBar title="Soli · your companion" back={patientMode() === 'companion' ? <Link to="/patient/settings" aria-label="Settings" className="btn-ghost px-2 py-1 text-sm"><Settings size={16} /></Link> : <Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>}
+        right={<button onClick={() => { if (sound) try { window.speechSynthesis?.cancel() } catch { /* ignore */ } setSound(!sound) }} aria-pressed={sound} aria-label={sound ? 'Turn Soli’s voice off' : 'Turn Soli’s voice on'} className="btn-ghost px-2 py-1 text-sm">{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>} />
       <div className="flex flex-1 flex-col px-5 pb-5">
-        <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs leading-relaxed text-sand-600">An AI assistant, not a clinician. It does not give medical advice and nobody reads this chat live. In an emergency call 911.</p>
-        <div className="mt-3 flex-1 space-y-2.5">
-          {msgs.map((m, i) => <div key={i} className={`flex ${m.who === 'me' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${m.who === 'me' ? 'bg-sand-900 text-white' : 'border border-sand-200 bg-white text-sand-800'}`}>{m.who === 'ai' && <Sparkles size={13} className="mb-1 text-teal-600" />}{m.text}{m.links && <span className="mt-2 flex flex-wrap gap-1.5">{m.links.map(([l, to]) => <Link key={l} to={to} className="inline-flex items-center gap-1 rounded-full bg-sand-900 px-3 py-1.5 text-xs font-semibold text-white">{l} <ArrowRight size={12} /></Link>)}</span>}</div></div>)}
+        <div className="flex flex-col items-center pb-1 pt-3 text-center">
+          <CompanionOrb size={104} active={busy} />
+          <div className="mt-4 font-display text-[26px] font-semibold leading-none text-sand-900">Soli</div>
+          <div className="mt-1 text-xs text-sand-500">{sound ? 'Voice on · Soli reads her answers aloud' : 'Your Helixona AI companion'}</div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">{suggestions.map((q) => <button key={q} onClick={() => ask(q)} className="rounded-full border border-sand-300 bg-white px-3 py-1.5 text-xs text-sand-700 hover:border-teal-400">{q}</button>)}</div>
-        <form onSubmit={(e) => { e.preventDefault(); ask(text) }} className="mt-3 flex gap-2"><input className="input text-[16px]" placeholder="Ask anything…" data-mic="on" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim()} className="btn-primary px-4"><Send size={16} /></button></form>
+
+        {msgs.length === 1 && <div className="card mt-3 divide-y divide-sand-200">{today.map(([t, d, q]) => <button key={t} onClick={() => ask(q)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left"><span className="flex-1"><span className="block text-xs text-sand-500">{t}</span><span className="block text-sm font-semibold text-sand-900">{d}</span></span><ArrowRight size={15} className="text-sand-400" /></button>)}</div>}
+
+        <div className="mt-3 flex-1 space-y-2.5">
+          {msgs.map((m, i) => <div key={i} className={`flex ${m.who === 'me' ? 'justify-end' : 'items-end justify-start gap-2'}`}>
+            {m.who === 'ai' && <CompanionOrb size={24} quiet />}
+            <div className={`max-w-[82%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${m.who === 'me' ? 'bg-sand-900 text-white' : 'border border-teal-200 bg-white text-sand-800'}`}>{m.text}
+              {(m.links || m.acts) && <span className="mt-2 flex flex-wrap gap-1.5">
+                {m.acts?.map(([l, k]) => <button key={l} disabled={i !== msgs.length - 1 || (k === 'save' && saved)} onClick={() => act(k)} className="inline-flex items-center gap-1 rounded-full bg-teal-400 px-3 py-1.5 text-xs font-semibold text-sand-900 disabled:opacity-40">{l}</button>)}
+                {m.links?.map(([l, to]) => <Link key={l} to={to} className="inline-flex items-center gap-1 rounded-full bg-sand-900 px-3 py-1.5 text-xs font-semibold text-white">{l} <ArrowRight size={12} /></Link>)}
+              </span>}
+            </div></div>)}
+          {saved && step < 0 && last.who === 'ai' && last.text.startsWith('Saved') && <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sand-700"><Check size={14} /> Check-in saved</div>}
+          <div ref={end} />
+        </div>
+
+        {step >= 0 && last.options
+          ? <div className="mt-3"><div className="mb-1.5 text-[11px] text-sand-500">Question {step + 1} of {talk.length} · tap an answer, or say it with the microphone</div><div className="flex flex-wrap gap-1.5">{last.options.map((o) => <button key={o} onClick={() => answerTalk(o)} className="min-w-[44px] rounded-full border border-teal-500 bg-white px-3.5 py-2 text-sm font-semibold text-sand-900 hover:bg-teal-50">{o}</button>)}<button onClick={() => { setStep(-1); say({ who: 'ai', text: 'No problem, we can finish it later.', links: [['Fill in the form instead', '/patient/survey']] }) }} className="rounded-full px-3 py-2 text-sm text-sand-500 underline">Stop</button></div></div>
+          : <div className="mt-3 flex flex-wrap gap-1.5">{quick.map((q) => <button key={q} onClick={() => ask(q)} className="rounded-full border border-sand-300 bg-white px-3 py-1.5 text-xs text-sand-700 hover:border-teal-400">{q}</button>)}</div>}
+        <form onSubmit={(e) => { e.preventDefault(); ask(text) }} className="mt-3 flex gap-2"><input className="input text-[16px]" placeholder={step >= 0 ? 'Or answer in your own words…' : 'Tell Soli what you need…'} data-mic="on" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim()} className="btn-primary px-4"><Send size={16} /></button></form>
+        <p className="mt-3 rounded-xl bg-sand-100 px-3 py-2 text-xs leading-relaxed text-sand-600">Soli is an AI companion, not a clinician. She does not give medical advice and nobody reads this chat live. In an emergency call 911.</p>
         <Link to="/patient/messages" className="btn-secondary mt-3 w-full"><UserRound size={15} /> Switch to a person at the clinic</Link>
         <CallClinic className="mt-2" />
+        {patientMode() === 'companion'
+          ? <button onClick={useNormally} className="btn-ghost mt-2 w-full"><LayoutGrid size={15} /> Use the app normally</button>
+          : <button onClick={() => setPatientMode('companion')} className="btn-ghost mt-2 w-full">Make Soli my home screen</button>}
       </div>
     </PhoneFrame>
   )

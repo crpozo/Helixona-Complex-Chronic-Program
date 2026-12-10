@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Droplet, BellRing, ChevronRight, FileSignature, Mail, MessageSquare, Receipt, Users } from 'lucide-react'
 import { connectPatientCalendar, patientCalendar, cycleState, setCycleState, useStore } from '../../../mock/store'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
+import { patientMode, setPatientMode, useTracking } from '../../../mock/tracking'
+import { CompanionOrb } from '../../../components/CompanionOrb'
 
 /** Patient notification preferences: which channel carries each kind of message. Required notices (care-team
  *  replies, payment problems) can be moved between channels but not switched off entirely. */
@@ -15,7 +17,7 @@ const kinds: { key: string; label: string; descr: string; required?: boolean }[]
 ]
 
 export default function NotificationSettings() {
-  useStore()
+  useStore(); useTracking()
   const [email, setEmail] = useState(true)
   const [sms, setSms] = useState(true)
   const [push, setPush] = useState(false)
@@ -35,6 +37,13 @@ export default function NotificationSettings() {
           ['/patient/sharing', 'Share with someone who helps me', 'Sharing with 1 person', <Users size={17} />],
         ] as [string, string, string, React.ReactNode][]).map(([to, t, d, icon]) => <li key={t}><Link to={to} className="flex items-center gap-3 px-4 py-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">{icon}</span><span className="flex-1"><span className="block font-semibold text-sand-800">{t}</span><span className="block text-xs text-sand-500">{d}</span></span><ChevronRight size={16} className="text-sand-400" /></Link></li>)}</ul>
 
+        <div className="mt-6 eyebrow">How I use the app</div>
+        <div className="card mt-2 p-4">
+          <div className="flex items-center gap-3"><CompanionOrb size={40} quiet /><p className="flex-1 text-sm text-sand-600">Soli is your AI companion. She can be your home screen, or stay one tap away while you use the regular screens.</p></div>
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-sand-100 p-1">{([['companion', 'Soli guides me'], ['classic', 'Use the app normally']] as const).map(([k, l]) => <button key={k} onClick={() => setPatientMode(k)} aria-pressed={patientMode() === k} className={`rounded-full px-2 py-2 text-xs font-semibold ${patientMode() === k ? 'bg-sand-900 text-white' : 'text-sand-600'}`}>{l}</button>)}</div>
+          <Link to="/patient/home" className="mt-3 inline-block text-xs font-semibold text-sand-900 underline">Go to my home screen</Link>
+        </div>
+
         <div className="mt-6 eyebrow">My calendar</div>
         <div className="card mt-2 p-4">
           <p className="text-sm text-sand-600">Connect your own calendar and every session you book is added to it. If a session is cancelled or moved, your calendar is updated too.</p>
@@ -45,6 +54,7 @@ export default function NotificationSettings() {
         </div>
 
         <div className="mt-6 eyebrow">What I track</div>
+        <ul className="mt-2 card divide-y divide-sand-200">{([['/patient/tracking', 'Health tracking'], ['/patient/devices', 'Devices & watch'], ['/patient/records', 'Records from other providers'], ['/patient/data', 'My data and health summary']] as const).map(([to, t]) => <li key={to}><Link to={to} className="flex items-center justify-between px-4 py-3 text-[15px] font-semibold text-sand-800">{t}<ChevronRight size={16} className="text-sand-400" /></Link></li>)}</ul>
         <div className="mt-2"><ChannelRow icon={<Droplet size={18} />} label="My cycle" descr={cycleState('P-0031') === 'tracking' ? 'Shown on your home screen and in the daily check-in' : 'Hidden · turn on to record your periods'} on={cycleState('P-0031') === 'tracking'} onChange={(v) => setCycleState('P-0031', v ? 'tracking' : 'none')} /></div>
 
         <h2 className="mt-7 font-display text-xl font-semibold text-sand-900">How should we reach you?</h2>

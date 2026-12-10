@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 /** Patient routes render inside a phone frame on desktop; full-bleed on real phones. */
 export function PhoneFrame({ children }: { children: ReactNode }) {
@@ -29,4 +29,17 @@ export function Wordmark({ size = 'md', light = false }: { size?: 'sm' | 'md' | 
   const h = size === 'lg' ? 44 : size === 'sm' ? 28 : 34
   const base = import.meta.env.BASE_URL
   return <img src={`${base}${light ? 'logo-on-dark.png' : 'logo-on-light.png'}`} alt="Helixona" style={{ height: h, width: 'auto' }} className="block select-none" draggable={false} />
+}
+
+/** A bottom sheet over the phone screen. While it is open the screen behind it is held still, and it goes back
+ *  to where the patient was when the sheet closes. */
+export function Sheet({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const sc = ref.current?.closest('.phone-scroll') as HTMLElement | null
+    if (!sc) return
+    const top = sc.scrollTop; sc.scrollTop = 0; sc.style.overflowY = 'hidden'
+    return () => { sc.style.overflowY = ''; sc.scrollTop = top }
+  }, [])
+  return <div ref={ref} className="absolute inset-0 z-30 flex items-end bg-sand-900/40" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
 }

@@ -1,4 +1,5 @@
 import { cycleState, notify, periodsFor } from '../../../mock/store'
+import { entriesFor, fmtAt, trackDefs, outsideRecords } from '../../../mock/tracking'
 import { briefing, lastVisit, nextVisit } from '../../../mock/medications'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -151,6 +152,12 @@ export function ScoresPanel({ id }: { id: string }) {
         <Card title="Alerts for this patient">
           {pAlerts.length === 0 && <p className="help">No alerts.</p>}
           <div className="space-y-3">{pAlerts.map((a) => <div key={a.id} className="border-b border-sand-100 pb-3 last:border-0"><div className="flex items-center justify-between gap-2"><Pill tone={levelTone[a.level]}>{a.level}</Pill><span className="text-xs text-sand-500">{a.createdAt}</span></div><div className="mt-1 text-sm text-sand-800">{a.summary}</div><div className="text-xs text-sand-500">{a.status} · {a.assignee}</div></div>)}</div>
+        </Card>
+        <Card title="Health tracking" subtitle="Measurements, activity and outside treatments recorded by the patient or a connected device.">
+          {entriesFor('P-0031').length === 0 ? <p className="text-sm text-sand-500">Nothing recorded yet.</p> : <ul className="divide-y divide-sand-100">{trackDefs.map((d) => { const list = entriesFor('P-0031', d.key); if (!list.length) return null; return (
+            <li key={d.key} className="py-2 first:pt-0 last:pb-0"><div className="flex items-baseline justify-between gap-2 text-sm"><span className="text-sand-600">{d.label}</span><span className="text-right font-medium text-sand-900">{d.format(list[0].values)}</span></div><div className="text-xs text-sand-500">{fmtAt(list[0].at)} · {list[0].source} · {list.length} {list.length === 1 ? 'entry' : 'entries'}</div></li>) })}</ul>}
+          <div className="mt-2 text-xs text-sand-600">Records from other providers: {outsideRecords().map((r) => r.file).join(', ') || 'none'}</div>
+          <p className="help mt-2">As reported by the patient. Sample data: the same entries are shown for every patient in the mockup.</p>
         </Card>
         {cycleState(id) === 'tracking' && <Card title="Menstrual cycle" subtitle="Recorded by the patient: start, stop and heaviest flow.">
           <ul className="divide-y divide-sand-100">{periodsFor(id).map((p, i, arr) => { const len = p.end ? Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000) + 1 : null; const prev = arr[i + 1]; return (

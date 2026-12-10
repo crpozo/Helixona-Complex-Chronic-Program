@@ -28,6 +28,10 @@ import EcwExceptions from './modules/intake/staff/EcwExceptions'
 import { DictationLayer } from './components/Dictation'
 import Tasks from './modules/tasks/Tasks'
 import Cycle from './modules/cycle/patient/Cycle'
+import Tracking from './modules/tracking/patient/Tracking'
+import Devices from './modules/tracking/patient/Devices'
+import OutsideRecords from './modules/tracking/patient/OutsideRecords'
+import MyData, { HealthSummary } from './modules/tracking/patient/MyData'
 import PlanOfCare from './modules/plan/patient/PlanOfCare'
 import Sharing from './modules/sharing/patient/Sharing'
 import BecomePatient from './modules/public/BecomePatient'
@@ -101,6 +105,12 @@ export default function App() {
           <Route path="/patient/settings" element={<NotificationSettings />} />
           <Route path="/patient/plan" element={<PlanOfCare />} />
           <Route path="/patient/cycle" element={<Cycle />} />
+          <Route path="/patient/tracking" element={<Tracking />} />
+          <Route path="/patient/devices" element={<Devices />} />
+          <Route path="/patient/records" element={<OutsideRecords />} />
+          <Route path="/patient/data" element={<MyData />} />
+          <Route path="/patient/summary" element={<HealthSummary />} />
+          <Route path="/patient/companion" element={<Navigate to="/patient/assistant" replace />} />
           <Route path="/patient/sharing" element={<Sharing />} />
           <Route path="/patient/assistant" element={<Assistant />} />
           <Route path="/patient/medications" element={<Medications />} />

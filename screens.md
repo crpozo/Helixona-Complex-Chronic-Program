@@ -136,3 +136,9 @@ Helixona's live site was not reachable from the build environment, so the palett
 | `/patient/settings` | Settings: membership, payments, sharing, and notification channels incl. app notifications | |
 | `/staff/tasks` | Tasks & reminders, grouped by person; created from inquiry notes or added here | Whether tasks also come from patient notes |
 | `/patient/cycle` | My cycle: start, stop and heaviness of each period; shown to staff on the Data tab | Who is asked; per day or per period |
+| `/patient/assistant` | Soli, the AI companion: what is open today, check-in as a conversation, actions with undo, links to every screen; first-visit choice between Soli and the regular app is on `/patient/home` | AI service, voice and wording |
+| `/patient/tracking` | Health tracking: vitals & measurements, activity & travel, outside treatments; form or voice note | Which readings alert the care team |
+| `/patient/devices` | Devices & watch: connect a tracker, choose what it shares, Helixona on the watch | Which connections are possible |
+| `/patient/records` | Records from other providers: upload at any time | Where they land in eCW |
+| `/patient/data` | My data: the patient's own check-in trends and history, download | |
+| `/patient/summary` | Health summary: one page, save as PDF or print | What it may include |

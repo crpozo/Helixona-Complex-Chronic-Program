@@ -130,3 +130,41 @@ select.input:disabled { cursor: not-allowed; opacity: 0.6; }
 .theme-staff .btn-lg { font-size: 15px; letter-spacing: 0; padding-top: 0.8rem; padding-bottom: 0.8rem; }
 .theme-staff thead th { border-bottom: 1px solid var(--color-sand-200); }
 .theme-staff tbody tr { transition: background-color 120ms; }
+
+/* ---------- Companion avatar: golden bubble, healing wavelengths, sparkles ---------- */
+.orb-wrap { position: relative; display: inline-block; flex: none; }
+.orb { position: absolute; inset: 0; border-radius: 9999px; overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, #fff8e3 0%, #f1d995 26%, #d4b77a 55%, #a8843f 100%);
+  box-shadow: 0 0 0 1px rgba(196,163,104,.55), 0 8px 26px -6px rgba(168,132,63,.6), inset 0 -8px 18px rgba(120,88,30,.35), inset 0 6px 14px rgba(255,255,255,.55);
+  animation: orb-breathe 5s ease-in-out infinite; }
+.orb-shine { position: absolute; left: 18%; top: 12%; width: 34%; height: 22%; border-radius: 9999px; background: rgba(255,255,255,.55); filter: blur(3px); transform: rotate(-24deg); }
+.orb-waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+.orb-wave path { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 1.6; stroke-linecap: round; }
+.orb-wave.w2 path { stroke: rgba(255,250,230,.6); stroke-width: 1.2; }
+.orb-wave.w3 path { stroke: rgba(110,80,25,.4); stroke-width: 1.4; }
+.orb-wave { animation: orb-flow 6s linear infinite; }
+.orb-wave.w2 { animation-duration: 9s; animation-direction: reverse; }
+.orb-wave.w3 { animation-duration: 12s; }
+.orb-active .orb-wave { animation-duration: 1.6s; }
+.orb-active .orb-wave.w2 { animation-duration: 2.2s; }
+.orb-active .orb-wave.w3 { animation-duration: 2.8s; }
+.orb-ring { position: absolute; inset: 0; border-radius: 9999px; border: 1.5px solid rgba(212,183,122,.75); animation: orb-ring 4s ease-out infinite; }
+.orb-ring-2 { animation-delay: 2s; }
+.orb-sparkle { position: absolute; fill: #d4b77a; transform: translate(-50%, -50%) scale(0); animation: orb-twinkle 3.2s ease-in-out infinite; }
+@keyframes orb-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes orb-flow { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes orb-ring { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes orb-twinkle { 0%, 100% { transform: translate(-50%, -50%) scale(0) rotate(0deg); opacity: 0; } 50% { transform: translate(-50%, -50%) scale(1) rotate(40deg); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .orb, .orb-wave, .orb-ring, .orb-sparkle { animation: none; }
+  .orb-ring { opacity: .35; transform: scale(1.18); } .orb-ring-2 { transform: scale(1.36); opacity: .2; }
+  .orb-sparkle { transform: translate(-50%, -50%) scale(1); opacity: .9; }
+}
+
+/* Patient health summary: on paper only the summary is printed. */
+.print-portal { display: none; }
+@media print {
+  body.print-summary #root { display: none; }
+  body.print-summary .print-portal { display: block; }
+  body.print-summary { background: #fff; }
+}
