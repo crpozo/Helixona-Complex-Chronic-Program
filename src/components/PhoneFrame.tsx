@@ -28,7 +28,7 @@ export function PatientTopBar({ title, back, right }: { title?: string; back?: R
 export function Wordmark({ size = 'md', light = false }: { size?: 'sm' | 'md' | 'lg'; light?: boolean }) {
   const h = size === 'lg' ? 44 : size === 'sm' ? 28 : 34
   const base = import.meta.env.BASE_URL
-  return <img src={`${base}${light ? 'logo-on-dark.png' : 'logo-on-light.png'}`} alt="Helixona" style={{ height: h, width: 'auto' }} className="block select-none" draggable={false} />
+  return <img src={`${base}${light ? 'logo-on-dark.png' : 'logo-on-light.png'}`} alt="Helixona" style={{ height: h, width: 'auto' }} className="block shrink-0 select-none self-start object-contain" draggable={false} />
 }
 
 /** A bottom sheet over the phone screen. While it is open the screen behind it is held still, and it goes back

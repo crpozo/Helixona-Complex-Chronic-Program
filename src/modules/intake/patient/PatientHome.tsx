@@ -30,7 +30,7 @@ export default function PatientHome() {
   if (mode === null) return (
     <PhoneFrame>
       <div className="flex flex-1 flex-col px-5 pb-8 pt-12">
-        <Wordmark size="sm" />
+        <div className="flex justify-center"><Wordmark size="md" /></div>
         <div className="mt-8 flex justify-center"><CompanionOrb size={132} /></div>
         <h1 className="mt-8 text-center font-display text-[28px] font-semibold leading-tight text-sand-900">How would you like to use Helixona?</h1>
         <p className="mt-2 text-center text-[15px] text-sand-600">Both ways do the same things. You can switch at any time in Settings.</p>
