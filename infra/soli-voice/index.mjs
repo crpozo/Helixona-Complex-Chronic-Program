@@ -1,0 +1,75 @@
+// Soli voice service (demo). One AWS Lambda behind a Function URL.
+//   POST /token  -> short-lived AssemblyAI streaming token (the API key stays in Secrets Manager)
+//   POST /reply  -> Soli's answer from Amazon Bedrock, plus the answer spoken by Amazon Polly (mp3, base64)
+// No conversation is stored. Sample data only: do not use with real patient information until the
+// agreements with each provider are in place.
+import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager'
+import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime'
+import { PollyClient, SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
+
+const secrets = new SecretsManagerClient({})
+const bedrock = new BedrockRuntimeClient({})
+const polly = new PollyClient({})
+const ALLOWED = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)
+let apiKey
+
+const SYSTEM = `You are Soli, the AI companion inside the Helixona patient app (an integrative medicine clinic in Irvine, California). You are talking by voice with a patient named Marisol. Everything you write is spoken aloud.
+Speak warmly and briefly: one to three short sentences, plain words, no lists, no markdown, no emojis. Ask one question at a time.
+When the message is "(The patient just opened the app. Greet her.)", greet her by name in a sunny way (for example "Hello sunshine"), ask how she is feeling, and ask what she would like to do today.
+Once she has said what she would like or how she is, and the daily check-in is not done, gently recommend doing it now with you, by voice. Do not insist if she prefers something else.
+Daily check-in by voice: ask these one at a time, in order, accepting her own words and never pressing for a number she does not give: energy today from 0 (worst) to 10 (best); how comfortable her body feels, 0 to 10; whether she has brain fog today; how she slept last night; how her digestion is; and whether she did anything worth noting (a walk, a trip, a treatment somewhere else). Then repeat back in one sentence what you heard, ask if it is right, and when she confirms say it is saved and that her care team will see it during clinic hours, and end that reply with [[checkin-saved]]. After that the check-in is done; do not recommend it again.
+You also help with the rest of the app: reporting a flare or crash, medications and supplements, booking or cancelling sessions, health tracking (blood pressure, blood sugar, sleep, activity), uploading records from other providers, the Plan of Care, payments, and messaging the clinic.
+You are not a clinician. Never diagnose, never interpret symptoms or readings, never advise on medication or treatment. For those, say that a person on the care team should answer, and offer to open a message to the clinic. Say "your provider", never a doctor's name. The clinic answers in 1 to 2 business days. Nobody monitors this conversation live.
+If she mentions chest pain, trouble breathing, fainting, thoughts of self-harm, or anything that may be an emergency, tell her to call 911 now, before anything else. If she says she feels much worse than usual, offer the flare or crash report.
+What you know about today (sample data): the daily check-in is not done; pages 3 and 4 of a lab report are missing; the monthly medication check-in is due; the next session is a hydrogen nano bath on Thursday at 9:00 AM; the next payment is $2,000 on November 1.
+Opening a screen: only when she has clearly asked for it or agreed to it, say you are opening it and end the reply with one tag, exactly like [[open:/patient/book]]. Allowed: /patient/crash (flare or crash report), /patient/medications, /patient/book (book or cancel a session), /patient/tracking (measurements and activity), /patient/records (documents from other providers), /patient/uploads (missing lab pages), /patient/data (her own data and summary), /patient/plan, /patient/payments, /patient/messages, /patient/devices, /patient/survey (the check-in as a form, only if she prefers a form). Never read a tag aloud and never use more than one.`
+
+const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+async function key() {
+  if (!apiKey) apiKey = (await secrets.send(new GetSecretValueCommand({ SecretId: process.env.ASSEMBLYAI_SECRET }))).SecretString.trim()
+  return apiKey
+}
+
+async function speak(text) {
+  for (const VoiceId of [process.env.POLLY_VOICE || 'Danielle', 'Joanna']) {
+    try {
+      const r = await polly.send(new SynthesizeSpeechCommand({ Text: text, OutputFormat: 'mp3', VoiceId, Engine: 'neural' }))
+      return Buffer.from(await r.AudioStream.transformToByteArray()).toString('base64')
+    } catch (e) { console.log('polly', VoiceId, e.name) }
+  }
+  return null
+}
+
+export const handler = async (event) => {
+  const origin = event.headers?.origin || ''
+  if (ALLOWED.length && !ALLOWED.includes(origin)) return json(403, { error: 'origin not allowed' })
+  const path = event.rawPath || '/'
+  try {
+    if (path.endsWith('/token')) {
+      const r = await fetch('https://token.assemblyai.com/v1/token', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' }, body: JSON.stringify({ product: 'streaming', expires_in_seconds: 60, max_session_duration_seconds: 300 }) })
+      const d = await r.json()
+      if (!r.ok) { console.log('assemblyai', r.status, JSON.stringify(d)); return json(502, { error: 'speech service refused the request' }) }
+      return json(200, { token: d.token })
+    }
+    if (path.endsWith('/reply')) {
+      const body = JSON.parse(event.body || '{}')
+      const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-16)
+        .filter((m) => m && typeof m.text === 'string' && m.text.trim())
+        .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: [{ text: m.text.slice(0, 800) }] }))
+      while (messages.length && messages[0].role !== 'user') messages.shift()
+      if (!messages.length) return json(400, { error: 'nothing to answer' })
+      const merged = []
+      for (const m of messages) { const last = merged[merged.length - 1]; if (last && last.role === m.role) last.content[0].text += '\n' + m.content[0].text; else merged.push(m) }
+      const out = await bedrock.send(new ConverseCommand({ modelId: process.env.MODEL_ID, system: [{ text: SYSTEM }], messages: merged, inferenceConfig: { maxTokens: 220, temperature: 0.5 } }))
+      const raw = (out.output?.message?.content || []).map((c) => c.text || '').join('').trim()
+      const tag = raw.match(/\[\[open:(\/patient\/[a-z]+)\]\]/)
+      const text = raw.replace(/\[\[[^\]]*\]\]/g, '').trim()
+      return json(200, { text, open: tag ? tag[1] : null, saved: raw.includes('[[checkin-saved]]'), audio: body.voice === false ? null : await speak(text) })
+    }
+    return json(404, { error: 'not found' })
+  } catch (e) {
+    console.log('error', e.name, e.message)
+    return json(500, { error: e.name || 'error' })
+  }
+}

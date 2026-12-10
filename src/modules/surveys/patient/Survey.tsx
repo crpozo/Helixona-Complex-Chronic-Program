@@ -99,7 +99,7 @@ export default function Survey() {
       <div className="px-5 pb-8">
         <h1 className="font-display text-2xl font-semibold text-sand-900">Your Daily Health Snapshot</h1>
         <p className="mt-1 text-[15px] text-sand-600">How are you feeling today? Move each slider to show how you're doing. <strong>A higher number means you're feeling better.</strong> Have more to share? You can add details below any question.</p>
-        <Link to="/patient/assistant?talk=1" className="card mt-4 flex items-center gap-3 border-teal-400 p-3"><CompanionOrb size={40} quiet /><span className="flex-1"><span className="block text-sm font-semibold text-sand-900">Rather talk than fill in a form?</span><span className="block text-xs text-sand-500">Soli asks you the same questions out loud and writes down your answers.</span></span></Link>
+        <Link to="/patient/assistant" className="card mt-4 flex items-center gap-3 border-teal-400 p-3"><CompanionOrb size={40} quiet /><span className="flex-1"><span className="block text-sm font-semibold text-sand-900">Rather talk than fill in a form?</span><span className="block text-xs text-sand-500">Soli asks you the same questions out loud and writes down your answers.</span></span></Link>
         <div className="mt-6 space-y-4">
           {measures.map((m) => { const v = a[m.key]; const isOpen = openD.includes(m.key); const n = (picks[m.key] ?? []).length + m.follow!.reduce((t, f) => t + (picks[m.key + f.q] ?? []).length, 0); return (
             <div key={m.key} className="rounded-2xl border border-sand-200 bg-white p-4">
