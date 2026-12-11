@@ -99,7 +99,13 @@ export default function Assistant() {
     } catch { return false }
   }
   const toggleMic = async () => {
-    if (listening) return stopMic()
+    if (listening) {
+      // Tapping the mic when done must keep what was said: the service has not yet marked that words as final.
+      const said = partial.trim()
+      stopMic()
+      if (said) turn(said)
+      return
+    }
     setNote('')
     if (voiceUrl()) {
       try {
@@ -114,7 +120,7 @@ export default function Assistant() {
   const state = speaking ? 'Soli is speaking' : thinking ? 'Soli is thinking…' : listening ? 'Listening… tap the mic when you are done' : lines.length ? 'Tap the mic to keep talking' : 'Tap the mic and Soli will say hello'
   return (
     <PhoneFrame>
-      <PatientTopBar title="Soli · your companion" back={patientMode() === 'companion' ? <Link to="/patient/settings" aria-label="Settings" className="btn-ghost px-2 py-1 text-sm"><Settings size={16} /></Link> : <Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>}
+      <PatientTopBar title="Soli" back={patientMode() === 'companion' ? <Link to="/patient/settings" aria-label="Settings" className="btn-ghost px-2 py-1 text-sm"><Settings size={16} /></Link> : <Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>}
         right={<button onClick={() => { if (sound) stopSpeaking(); setSound(!sound) }} aria-pressed={sound} aria-label={sound ? 'Turn Soli’s voice off' : 'Turn Soli’s voice on'} className="btn-ghost px-2 py-1 text-sm">{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>} />
       <div className="flex flex-1 flex-col px-5 pb-5">
         <div className="flex flex-col items-center pt-2 text-center">
