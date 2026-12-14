@@ -17,6 +17,7 @@ const emergencySigns = [
   'Fainting, severe confusion, or feeling like I may pass out',
   'Sudden trouble speaking, facial drooping, or weakness on one side',
 ]
+const newSymptom = "I'm having a new symptom that concerns me and isn't listed here."
 const unsure = "I'm not sure if my symptoms are an emergency"
 const groups: [string, string[]][] = [
   ['Energy & thinking', ['Extreme fatigue', 'Brain fog', 'Headache / migraine', 'Difficulty sleeping']],
@@ -108,10 +109,10 @@ export default function CrashReport() {
       <div className="flex flex-1 flex-col bg-bad-100 px-5 pt-14 pb-8 text-center">
         <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-bad-600 text-white"><AlertTriangle size={38} /></span>
         <h1 className="mt-5 font-display text-[30px] font-semibold leading-tight text-bad-700">Call 911 now</h1>
-        <p className="mt-3 text-[17px] text-sand-900">{emergency === unsure ? 'If you may be having an emergency, call 911. This form cannot tell you whether it is safe to wait.' : 'These symptoms may be signs of a medical emergency. Do not wait for a response from Helixona or continue this report.'}</p>
+        <p className="mt-3 text-[17px] text-sand-900">{!emergencySigns.includes(emergency) ? 'If you may be having an emergency, call 911. This form cannot tell you whether it is safe to wait.' : 'These symptoms may be signs of a medical emergency. Do not wait for a response from Helixona or continue this report.'}</p>
         <a href="tel:911" className="btn-danger btn-lg mt-6 w-full bg-bad-600 text-white"><Phone size={20} /> Call 911</a>
         <p className="mt-4 text-sm text-sand-700">This report was not sent. Helixona does not watch this app around the clock and cannot send help.</p>
-        <button onClick={() => { setEmergency(null); setSigns([]) }} className="btn-ghost mt-auto w-full text-sm">I selected this by mistake · go back</button>
+        <button onClick={() => setEmergency(null)} className="btn-ghost mt-auto w-full text-sm">I selected this by mistake · go back</button>
       </div>
     </PhoneFrame>
   )
@@ -128,9 +129,9 @@ export default function CrashReport() {
         {step === 1 && <div className="mt-4">
           <h1 className="font-display text-2xl font-semibold text-sand-900">First, let's make sure you're safe</h1>
           <p className="mt-1 text-[15px] text-sand-600">Are you experiencing any of these right now?</p>
-          <div className="mt-4 space-y-2">{[...emergencySigns, unsure].map((s) => <Choice key={s} multiple size="lg" label={s} selected={signs.includes(s)} onClick={() => toggle(signs, setSigns, s)} />)}</div>
+          <div className="mt-4 space-y-2">{[...emergencySigns, newSymptom, unsure].map((s) => <Choice key={s} multiple size="lg" label={s} selected={signs.includes(s)} onClick={() => toggle(signs, setSigns, s)} />)}</div>
           {signs.length > 0
-            ? <button onClick={() => setEmergency(signs.includes(unsure) && signs.length === 1 ? unsure : signs[0])} className="btn-danger btn-lg mt-5 w-full bg-bad-600 text-white">Continue</button>
+            ? <button onClick={() => setEmergency(signs.find((x) => emergencySigns.includes(x)) ?? signs[0])} className="btn-danger btn-lg mt-5 w-full bg-bad-600 text-white">Continue</button>
             : <button onClick={next} className="btn-primary btn-lg mt-5 w-full">None of these apply · Continue</button>}
           <div className="mt-4"><MonitoringNotice /></div>
           <div className="mt-3"><SampleBadge>Draft wording · to be approved by the Medical Director</SampleBadge></div>
