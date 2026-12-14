@@ -60,7 +60,11 @@ export default function Assistant() {
   const busy = useRef(false)
   const soundRef = useRef(sound); soundRef.current = sound
   const live = useRef(true)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [lines, partial, thinking])
+  // Scroll only the phone's own scroll area. scrollIntoView also moved the page and the top bar out of view.
+  useEffect(() => {
+    const box = end.current?.closest('.phone-scroll') as HTMLElement | null
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
+  }, [lines, partial, thinking])
   useEffect(() => () => { live.current = false; mic.current?.stop(); rec.current?.stop(); stopSpeaking() }, [])
 
   /** One exchange: what the patient said goes in, Soli's answer comes back, is shown and spoken. */
