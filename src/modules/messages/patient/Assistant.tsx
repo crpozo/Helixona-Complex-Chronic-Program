@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, LayoutGrid, Mic, MicOff, Minus, Phone, Plus, Send, Settings, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Check, LayoutGrid, Loader2, Mic, MicOff, Minus, Phone, Plus, Send, Settings, Volume2, VolumeX } from 'lucide-react'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { CLINIC_PHONE, officeOpen } from '../../../components/CallClinic'
 import { CompanionOrb } from '../../../components/CompanionOrb'
 import { patientSessions, useStore } from '../../../mock/store'
 import { patientMode, setPatientMode, useTracking } from '../../../mock/tracking'
-import { soliReply, speak, startListening, stopSpeaking, voiceUrl, type CheckinSummary, type Listener, type SoliAnswer, type SoliTurn } from '../../../lib/soliVoice'
-import { GREET, localAnswer, newScript } from './soliScript'
+import { soliReply, speak, startListening, stopSpeaking, voiceUrl, type CheckinKey, type CheckinSummary, type Listener, type SoliAnswer, type SoliTurn } from '../../../lib/soliVoice'
+import { GREET, localAnswer, measures, newScript } from './soliScript'
 
 /** Soli, the patient's AI companion. One voice conversation: Soli greets the patient, the patient says what she
  *  would like to do, and Soli helps (she recommends the daily check-in when it is not done and can do it by
@@ -15,8 +15,6 @@ import { GREET, localAnswer, newScript } from './soliScript'
  *  medical advice and points to the care team or 911 when she should. With the voice service connected the
  *  answers come from it; without it a small built-in script answers so the demo still works. */
 interface Line { who: 'me' | 'ai'; text: string }
-const ROWS: [keyof Omit<CheckinSummary, 'notes'>, string, string][] = [['energy', 'Energy', '0 worst · 10 best'], ['clarity', 'Mental clarity', '0 worst · 10 best'], ['sleep', 'Sleep', '0 worst · 10 best'], ['digestion', 'Digestion', '0 worst · 10 best'], ['pain', 'Pain', '0 none · 10 worst']]
-
 export default function Assistant() {
   useStore(); useTracking()
   const nav = useNavigate()
@@ -38,6 +36,18 @@ export default function Assistant() {
   const busy = useRef(false)
   const soundRef = useRef(sound); soundRef.current = sound
   const live = useRef(true)
+  // Soli is woken up as soon as the screen opens: her greeting and voice are fetched ahead, and the microphone
+  // stays locked until she is ready, so the patient never talks to a Soli that is still starting.
+  const [ready, setReady] = useState(!voiceUrl())
+  const [starting, setStarting] = useState(false)
+  const greeting = useRef<SoliAnswer | null>(null)
+  useEffect(() => {
+    if (!voiceUrl()) return
+    let on = true
+    const limit = new Promise<null>((r) => setTimeout(() => r(null), 12000))
+    Promise.race([soliReply([{ role: 'user', text: GREET }], true).catch(() => null), limit]).then((a) => { if (on) { greeting.current = a; setReady(true) } })
+    return () => { on = false }
+  }, [])
   // Scroll only the phone's own scroll area. scrollIntoView also moved the page and the top bar out of view.
   useEffect(() => {
     const box = end.current?.parentElement as HTMLElement | null
@@ -54,7 +64,8 @@ export default function Assistant() {
     let ans: SoliAnswer
     try {
       if (!voiceUrl()) throw new Error('offline')
-      ans = await soliReply(hist.current, soundRef.current)
+      if (said === GREET && greeting.current) { ans = greeting.current; greeting.current = null }
+      else ans = await soliReply(hist.current, soundRef.current)
     } catch {
       const s = patientSessions()[0]
       const r = localAnswer(said, local.current, s ? `${s.what}, ${s.when}` : undefined); local.current = r.st; ans = r.ans
@@ -62,7 +73,7 @@ export default function Assistant() {
     if (!live.current) return
     hist.current.push({ role: 'assistant', text: ans.text })
     setThinking(false); setLines((x) => [...x, { who: 'ai', text: ans.text }])
-    if (ans.saved) setSaved(true)
+    if (ans.saved) { setSaved(true); local.current = { ...local.current, done: true } }
     if (ans.summary) { setSummary(ans.summary); setSaved(false) }
     if (soundRef.current) { setSpeaking(true); await speak(ans.text, ans.audio); setSpeaking(false) }
     busy.current = false
@@ -71,8 +82,8 @@ export default function Assistant() {
 
   const saveCheckin = () => {
     setSaved(true); local.current = { ...local.current, done: true }
-    const t = 'Saved. Your care team will see it during clinic hours. Is there anything else you would like to do?'
-    hist.current.push({ role: 'user', text: '(The patient reviewed the summary on screen and saved the check-in. It is done.)' }, { role: 'assistant', text: t })
+    const t = "Your check-in is saved. Thank you for sharing how you're doing today."
+    hist.current.push({ role: 'user', text: '(The patient confirmed the summary on screen and the app saved the check-in. It is done.)' }, { role: 'assistant', text: t })
     setLines((x) => [...x, { who: 'ai', text: t }])
   }
   const stopMic = () => { mic.current?.stop(); mic.current = null; rec.current?.stop(); rec.current = null; setListening(false); setPartial('') }
@@ -96,20 +107,25 @@ export default function Assistant() {
       if (said) turn(said)
       return
     }
+    if (!ready || starting) return
     setNote('')
     if (voiceUrl()) {
       try {
-        setListening(true)
+        setStarting(true)
         mic.current = await startListening({ onPartial: setPartial, onFinal: (t) => turn(t), muted: () => busy.current, onEnd: (why) => { mic.current = null; setListening(false); setPartial(''); if (why) setNote(why) } })
+        setListening(true)
       } catch { setListening(false); if (!browserMic()) setNote('The microphone could not be opened. Allow it in your browser, or type below.') }
     } else browserMic()
+    setStarting(false)
     if (hist.current.length === 0) turn(GREET)
   }
   const send = () => { const q = text.trim(); if (!q) return; setText(''); if (hist.current.length === 0) hist.current.push({ role: 'user', text: GREET }, { role: 'assistant', text: 'Hello Marisol.' }); turn(q) }
 
   const talking = lines.length > 0 || !!partial || thinking
   const roomy = typeof window !== 'undefined' && (window.innerHeight >= 840 || window.matchMedia('(min-width: 768px)').matches)
-  const state = speaking ? 'Soli is speaking' : thinking ? 'Soli is thinking…' : listening ? 'Listening… tap the mic when you are done' : lines.length ? 'Tap the mic to keep talking' : 'Tap the mic and Soli will say hello'
+  const hello = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' })()
+  const wait = !ready || starting
+  const state = !ready ? 'Soli is getting ready…' : starting ? 'Connecting the microphone…' : speaking ? 'Soli is speaking' : thinking ? 'Soli is thinking…' : listening ? 'Listening… tap the mic when you are done' : lines.length ? 'Tap the mic to keep talking' : 'Tap the mic and Soli will say hello'
   return (
     <PhoneFrame>
       <PatientTopBar title="Soli" back={patientMode() === 'companion' ? <Link to="/patient/settings" aria-label="Settings" className="btn-ghost px-2 py-1 text-sm"><Settings size={16} /></Link> : <Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>}
@@ -120,9 +136,9 @@ export default function Assistant() {
       <div className="flex min-h-0 flex-1 flex-col px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {!talking && <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
           <CompanionOrb size={roomy ? 200 : 132} active={listening} />
-          <h1 className="mt-7 font-display text-[28px] font-semibold leading-tight text-sand-900">Good evening, <span className="text-[#a8843f]">Marisol</span></h1>
+          <h1 className="mt-7 font-display text-[28px] font-semibold leading-tight text-sand-900">{hello}, <span className="text-[#a8843f]">Marisol</span></h1>
           <div className="mt-1.5 flex items-center gap-1.5 text-sm text-sand-500"><span className={`h-1.5 w-1.5 rounded-full ${listening || speaking || thinking ? 'bg-[#a8843f]' : 'bg-sand-400'}`} />{state}</div>
-          <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to Soli'} className={`mt-4 flex h-[72px] w-[72px] items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{listening ? <Mic size={28} /> : <MicOff size={28} />}</button>
+          <button type="button" onClick={toggleMic} disabled={wait} aria-busy={wait} aria-pressed={listening} aria-label={wait ? 'Soli is getting ready' : listening ? 'Stop listening' : 'Talk to Soli'} className={`disabled:opacity-60 mt-4 flex h-[72px] w-[72px] items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{wait ? <Loader2 size={26} className="animate-spin" /> : listening ? <Mic size={28} /> : <MicOff size={28} />}</button>
           {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
         </div>}
 
@@ -135,26 +151,28 @@ export default function Assistant() {
           {lines.map((m, i) => <div key={i} className={`flex ${m.who === 'me' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[84%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${m.who === 'me' ? 'bg-teal-100 text-sand-900' : 'bg-white text-sand-800 shadow-sm'}`}>{m.text}</div></div>)}
           {partial && <div className="flex justify-end"><div className="max-w-[84%] rounded-2xl bg-teal-50 px-3.5 py-2.5 text-[15px] italic leading-relaxed text-sand-500">{partial}</div></div>}
           {summary && !saved && <div className="card border-teal-400 p-3.5">
-            <div className="text-sm font-semibold text-sand-900">Here is what I heard</div>
-            <p className="text-xs text-sand-500">Change anything that is not right, then save.</p>
+            <div className="text-sm font-semibold text-sand-900">Here's what I heard. Does this look right?</div>
+            <p className="text-xs text-sand-500">For all five, a higher number means better. Change any answer, then confirm. Nothing is sent before you confirm.</p>
             <div className="mt-2 divide-y divide-sand-200">
-              {ROWS.map(([k, label, hint]) => <div key={k} className="flex items-center justify-between gap-2 py-1.5">
-                <div><div className="text-sm font-medium text-sand-900">{label}</div><div className="text-[11px] text-sand-500">{hint}</div></div>
-                <div className="flex items-center gap-2">
-                  <button type="button" aria-label={`Lower ${label}`} onClick={() => setSummary({ ...summary, [k]: Math.max(0, summary[k] - 1) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-sand-300 text-sand-800"><Minus size={14} /></button>
-                  <span className="w-6 text-center text-base font-semibold text-sand-900" aria-label={`${label} ${summary[k]}`}>{summary[k]}</span>
-                  <button type="button" aria-label={`Raise ${label}`} onClick={() => setSummary({ ...summary, [k]: Math.min(10, summary[k] + 1) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-sand-300 text-sand-800"><Plus size={14} /></button>
+              {measures.map(({ key: k, label, low, high }) => { const v = summary.scores[k]; const put = (n: number | null) => setSummary({ ...summary, scores: { ...summary.scores, [k as CheckinKey]: n } }); return <div key={k} className="py-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div><div className="text-sm font-medium text-sand-900">{label}</div><div className="text-[11px] text-sand-500">0 {low} · 10 {high}</div></div>
+                  <div className="flex items-center gap-2">
+                    <button type="button" aria-label={`Lower ${label}`} onClick={() => put(v === null ? 5 : Math.max(0, v - 1))} className="flex h-8 w-8 items-center justify-center rounded-full border border-sand-300 text-sand-800"><Minus size={14} /></button>
+                    <span className={`text-center font-semibold text-sand-900 ${v === null ? 'w-14 text-xs' : 'w-10 text-base'}`}>{v === null ? 'Skipped' : `${v}/10`}</span>
+                    <button type="button" aria-label={`Raise ${label}`} onClick={() => put(v === null ? 5 : Math.min(10, v + 1))} className="flex h-8 w-8 items-center justify-center rounded-full border border-sand-300 text-sand-800"><Plus size={14} /></button>
+                  </div>
                 </div>
-              </div>)}
+                {summary.details[k] && <p className="mt-0.5 text-xs text-sand-600">“{summary.details[k]}”</p>}
+              </div> })}
             </div>
-            {summary.notes.length > 0 && <ul className="mt-2 space-y-1 text-xs text-sand-600">{summary.notes.map((n, i) => <li key={i}>· {n}</li>)}</ul>}
-            <button type="button" onClick={saveCheckin} className="btn-primary mt-3 w-full py-2.5 text-sm">Save check-in</button>
+            <button type="button" onClick={saveCheckin} className="btn-primary mt-3 w-full py-2.5 text-sm">Confirm and submit</button>
           </div>}
-          {saved && <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sand-700"><Check size={14} /> Check-in saved · your care team will see it during clinic hours</div>}
+          {saved && <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sand-700"><Check size={14} /> Check-in saved</div>}
           <div ref={end} />
         </div>
           <div className="mt-1 flex shrink-0 flex-col items-center">
-            <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to Soli'} className={`mt-1.5 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{listening ? <Mic size={24} /> : <MicOff size={24} />}</button>
+            <button type="button" onClick={toggleMic} disabled={wait} aria-busy={wait} aria-pressed={listening} aria-label={wait ? 'Soli is getting ready' : listening ? 'Stop listening' : 'Talk to Soli'} className={`disabled:opacity-60 mt-1.5 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{wait ? <Loader2 size={22} className="animate-spin" /> : listening ? <Mic size={24} /> : <MicOff size={24} />}</button>
             {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
           </div>
         </>}

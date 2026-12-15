@@ -1,8 +1,17 @@
 import { useState } from 'react'
-import { GitBranch, GripVertical, Plus, Send } from 'lucide-react'
+import { ChevronDown, GitBranch, GripVertical, Plus, Send, Trash2 } from 'lucide-react'
 import { MasterDetail, openDetail, Card, Field, Notice, PageHeader, Pill, QueueTable, Row, Tabs, Toast, VersionTag, type Column, type Tone } from '../../components/ui'
 import { questionBank, surveyTemplates, type ContentState, type SurveyTemplate } from '../../mock/program'
 import { notify } from '../../mock/store'
+
+type BankQ = { id: string; text: string; type: string; score: string; help: string; low: string; high: string; changed: string; dirty?: boolean }
+type Rule = { id: string; q: string; answer: string; then: 'ask' | 'tell'; target: string }
+const qTypes = ['0–10 scale', 'Yes / No', 'Single choice', 'Multiple choice', 'Short text', 'Long text', 'Number', 'Date']
+/* Scoring in plain words; the keys are the values kept in the question bank. */
+const scoreLabels: Record<string, string> = { Raw: 'Score as answered', Weighted: 'Points for each answer', Branch: 'Opens a follow-up question', Flag: 'Tells the care team', '—': 'Not scored' }
+const tellOptions = ['that the patient asked to be contacted', 'to review this answer', 'that the patient reported a reaction']
+const answersFor = (q?: BankQ) => !q ? ['Yes'] : q.type === 'Yes / No' ? ['Yes', 'No'] : q.type === '0–10 scale' ? ['3 or lower', '5 or lower', '7 or higher', '9 or higher'] : q.type.includes('choice') ? ['Yes, worse', 'About the same', 'Better'] : ['filled in', 'left empty']
+const short = (t: string) => (t.length > 58 ? t.slice(0, 56) + '…' : t)
 
 export const stateTone: Record<ContentState, Tone> = { Draft: 'neutral', 'In review': 'warn', Approved: 'info', Published: 'ok', Retired: 'neutral' }
 export function StateFlow({ state }: { state: ContentState }) {
@@ -17,6 +26,22 @@ export default function SurveyBuilder() {
   const [added, setAdded] = useState<SurveyTemplate[]>([])
   const [toast, setToast] = useState<string | null>(null)
   const show = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2200) }
+  const [bank, setBank] = useState<BankQ[]>(() => questionBank.map((q) => ({ ...q, help: '', low: q.id === 'Q-PAIN' ? 'No pain' : 'Worst', high: q.id === 'Q-PAIN' ? 'Worst pain' : 'Best', changed: 'Provider · Sep 20, 2026' })))
+  const [open, setOpen] = useState<string | null>(null)
+  const [rules, setRules] = useState<Rule[]>([
+    { id: 'R1', q: 'Q-REACTION', answer: 'Yes', then: 'ask', target: 'Q-REACTION-TXT' },
+    { id: 'R2', q: 'Q-CONTACT', answer: 'Yes', then: 'tell', target: tellOptions[0] },
+  ])
+  const [inTotal, setInTotal] = useState<Record<string, 'better' | 'worse'>>({ 'Q-ENERGY': 'better', 'Q-PAIN': 'worse', 'Q-SLEEP': 'better' })
+  const [totalName, setTotalName] = useState('Symptom load')
+  const byId = (id: string) => bank.find((x) => x.id === id)
+  const editQ = (id: string, patch: Partial<BankQ>) => setBank(bank.map((x) => (x.id === id ? { ...x, ...patch, dirty: true } : x)))
+  const editRule = (id: string, patch: Partial<Rule>) => setRules(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+  const addQ = () => { const id = `Q-NEW-${Date.now()}`; setBank([...bank, { id, text: '', type: 'Yes / No', score: '—', help: '', low: 'Worst', high: 'Best', changed: 'New · not saved yet', dirty: true }]); setOpen(id) }
+  const removeQ = (q: BankQ) => { if (sections.some((sec) => sec.questions.some((x) => x.ref === q.id))) { show('This question is used in the template · remove it from the questions first'); return } setBank(bank.filter((x) => x.id !== q.id)); setRules(rules.filter((r) => r.q !== q.id && r.target !== q.id)); show('Question removed from the bank') }
+  const saveBank = () => { if (bank.some((q) => !q.text.trim())) { show('Every question needs its wording'); return } setBank(bank.map((q) => (q.dirty ? { ...q, dirty: false, changed: 'You · just now' } : q))); show('Question bank saved') }
+  const scales = bank.filter((q) => q.type === '0–10 scale' || q.type === 'Number')
+  const ruleSelect = 'input inline-block w-auto max-w-full py-1.5 align-middle'
   const columns: Column<SurveyTemplate>[] = [
     { key: 'name', header: 'Template', render: (r) => <><div className="font-semibold text-sand-900">{r.name} <VersionTag>v{r.version}</VersionTag></div><div className="text-xs text-sand-500">{r.id} · {r.type} · {r.questions} questions</div></> },
     { key: 'state', header: 'State', render: (r) => <Pill tone={stateTone[r.state]}>{r.state}</Pill> },
@@ -25,7 +50,7 @@ export default function SurveyBuilder() {
   ]
   const sections = [
     { title: 'Today', questions: [{ ref: 'Q-ENERGY', required: true }, { ref: 'Q-PAIN', required: true }, { ref: 'Q-SLEEP', required: false }] },
-    { title: 'After your session', questions: [{ ref: 'Q-REACTION', required: true }, { ref: 'Q-REACTION-TXT', required: false, showIf: 'Q-REACTION = Yes' }, { ref: 'Q-CONTACT', required: true }] },
+    { title: 'After your session', questions: [{ ref: 'Q-REACTION', required: true }, { ref: 'Q-REACTION-TXT', required: false }, { ref: 'Q-CONTACT', required: true }] },
   ]
   return (
     <>
@@ -43,8 +68,8 @@ export default function SurveyBuilder() {
                 {sections.map((s) => (
                   <div key={s.title} className="rounded-xl border border-sand-200">
                     <div className="flex items-center justify-between bg-sand-50 px-3 py-2"><span className="text-sm font-semibold">{s.title}</span><button className="btn-ghost px-2 py-1 text-xs" onClick={() => notify('Rename the section, then save')}>Rename</button></div>
-                    <ul className="divide-y divide-sand-100">{s.questions.map((q) => { const b = questionBank.find((x) => x.id === q.ref)!; return (
-                      <li key={q.ref} className="flex items-center gap-3 px-3 py-2.5 text-sm"><GripVertical size={14} className="text-sand-300" /><span className="flex-1"><span className="text-sand-900">{b.text}</span><span className="block text-xs text-sand-500">{b.type} · {q.required ? 'Required' : 'Optional'}{q.showIf && <span className="ml-2 inline-flex items-center gap-1 text-plum-600"><GitBranch size={11} /> show if {q.showIf}</span>}</span></span><Pill dot={false}>{q.ref}</Pill></li>) })}</ul>
+                    <ul className="divide-y divide-sand-100">{s.questions.map((q) => { const b = byId(q.ref) ?? { text: 'Question removed from the bank', type: '' }; const cond = rules.find((r) => r.then === 'ask' && r.target === q.ref); return (
+                      <li key={q.ref} className="flex items-center gap-3 px-3 py-2.5 text-sm"><GripVertical size={14} className="text-sand-300" /><span className="flex-1"><span className="text-sand-900">{b.text}</span><span className="block text-xs text-sand-500">{b.type} · {q.required ? 'Required' : 'Optional'}{cond && <span className="mt-0.5 flex items-start gap-1 text-plum-600"><GitBranch size={11} className="mt-0.5 shrink-0" /> Asked only when the answer to “{short(byId(cond.q)?.text ?? '')}” is {cond.answer}</span>}</span></span></li>) })}</ul>
                     <div className="px-3 py-2"><button className="btn-ghost px-2 py-1 text-xs" onClick={() => notify('Choose a question from the bank to add it')}><Plus size={13} /> Add question from bank</button></div>
                   </div>
                 ))}
@@ -53,16 +78,54 @@ export default function SurveyBuilder() {
               </div>
             )}
             {tab === 'bank' && (
-              <table className="w-full text-sm"><thead><tr className="bg-sand-50 text-left"><th className="px-3 py-2 eyebrow">ID</th><th className="px-3 py-2 eyebrow">Question</th><th className="px-3 py-2 eyebrow">Type</th><th className="px-3 py-2 eyebrow">Scoring</th><th className="px-3 py-2 eyebrow">Used in</th></tr></thead>
-                <tbody>{questionBank.map((q) => <tr key={q.id} className="border-t border-sand-100"><td className="px-3 py-2 font-mono text-xs">{q.id}</td><td className="px-3 py-2">{q.text}</td><td className="px-3 py-2 text-sand-600">{q.type}</td><td className="px-3 py-2 text-sand-600">{q.score}</td><td className="px-3 py-2 text-sand-500">{q.id === 'Q-CONTACT' ? '3 templates' : '2 templates'}</td></tr>)}</tbody></table>
+              <div className="space-y-2">
+                <p className="help">Edit a question right here. “More” opens its help text and the words at each end of a scale. Changes are kept when you save.</p>
+                {bank.map((q) => (
+                  <div key={q.id} className="rounded-xl border border-sand-200 p-2.5">
+                    <div className="flex flex-wrap items-start gap-2">
+                      <input className="input min-w-48 flex-1 py-1.5" aria-label="Question wording" placeholder="Question wording" value={q.text} onChange={(e) => editQ(q.id, { text: e.target.value })} />
+                      <select className="input w-36 py-1.5" aria-label="Answer type" value={q.type} onChange={(e) => editQ(q.id, { type: e.target.value })}>{qTypes.map((t) => <option key={t}>{t}</option>)}</select>
+                      <select className="input w-52 py-1.5" aria-label="Scoring" value={q.score} onChange={(e) => editQ(q.id, { score: e.target.value })}>{Object.entries(scoreLabels).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                      <button type="button" className="btn-ghost px-2 py-1.5 text-xs" aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)}>More <ChevronDown size={13} className={open === q.id ? 'rotate-180' : ''} /></button>
+                      <button type="button" aria-label="Remove this question" className="btn-ghost px-2 py-1.5 text-sand-500" onClick={() => removeQ(q)}><Trash2 size={14} /></button>
+                    </div>
+                    {open === q.id && <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <div className="sm:col-span-2"><Field label="Help text" hint="Shown under the question."><textarea rows={2} className="input" value={q.help} onChange={(e) => editQ(q.id, { help: e.target.value })} /></Field></div>
+                      {q.type === '0–10 scale' && <><Field label="What 0 means"><input className="input" value={q.low} onChange={(e) => editQ(q.id, { low: e.target.value })} /></Field><Field label="What 10 means"><input className="input" value={q.high} onChange={(e) => editQ(q.id, { high: e.target.value })} /></Field></>}
+                    </div>}
+                    <div className="mt-1.5 flex items-center gap-2 text-xs text-sand-500"><span>Last change: {q.changed}</span>{q.dirty && <Pill tone="warn" dot={false}>Not saved</Pill>}</div>
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1"><button type="button" className="btn-secondary" onClick={addQ}><Plus size={15} /> Add a question</button><button type="button" className="btn-primary" onClick={saveBank}>Save question bank</button></div>
+                <Notice tone="plum">Clinical wording comes from the Medical Director. Changes here are recorded with who and when, and reach patients only when a new version is published.</Notice>
+              </div>
             )}
             {tab === 'scoring' && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Calculated field"><input className="input" defaultValue="symptom_load = pain + (10 − energy) + (10 − sleep)" /></Field>
-                <Field label="Change vs. baseline"><select className="input"><option>Compare each score to A&P baseline</option><option>Compare to previous survey</option></select></Field>
-                <Field label="Branch rule"><input className="input" defaultValue="If Q-REACTION = Yes → show Q-REACTION-TXT" /></Field>
-                <Field label="Flag"><input className="input" defaultValue="If Q-CONTACT = Yes → flag contact_requested (used by AR-01)" /></Field>
-                <div className="sm:col-span-2"><Notice tone="info">Scores and flags feed the alert rules. Rules are configured separately so thresholds can change without re-publishing the survey.</Notice></div>
+              <div className="space-y-6">
+                {(['ask', 'tell'] as const).map((kind) => (
+                  <div key={kind}>
+                    <div className="label">{kind === 'ask' ? 'Follow-up questions' : 'Tell the care team'}</div>
+                    <p className="help mb-2">{kind === 'ask' ? 'A question that is asked only after a certain answer.' : 'Answers the care team should hear about. Who is told, and how fast, is set in Alert rules.'}</p>
+                    <ul className="space-y-2">{rules.filter((r) => r.then === kind).map((r) => (
+                      <li key={r.id} className="flex items-start gap-2 rounded-xl border border-sand-200 p-2.5 text-sm leading-10 text-sand-700">
+                        <span className="flex-1">When the answer to <select className={ruleSelect} aria-label="Question" value={r.q} onChange={(e) => editRule(r.id, { q: e.target.value, answer: answersFor(byId(e.target.value))[0] })}>{bank.map((q) => <option key={q.id} value={q.id}>{short(q.text)}</option>)}</select> is <select className={ruleSelect} aria-label="Answer" value={r.answer} onChange={(e) => editRule(r.id, { answer: e.target.value })}>{answersFor(byId(r.q)).map((a) => <option key={a}>{a}</option>)}</select>, {kind === 'ask' ? 'also ask' : 'tell the care team'} <select className={ruleSelect} aria-label={kind === 'ask' ? 'Question to ask' : 'What to tell'} value={r.target} onChange={(e) => editRule(r.id, { target: e.target.value })}>{kind === 'ask' ? bank.filter((q) => q.id !== r.q).map((q) => <option key={q.id} value={q.id}>{short(q.text)}</option>) : tellOptions.map((t) => <option key={t}>{t}</option>)}</select></span>
+                        <button type="button" aria-label="Remove this rule" className="btn-ghost px-2 py-1.5 text-sand-500" onClick={() => setRules(rules.filter((x) => x.id !== r.id))}><Trash2 size={14} /></button>
+                      </li>))}
+                      {rules.every((r) => r.then !== kind) && <li className="rounded-xl border border-dashed border-sand-300 p-3 text-sm text-sand-500">No rule yet.</li>}</ul>
+                    <button type="button" className="btn-ghost mt-2 px-2 py-1 text-xs" onClick={() => { const q = bank.find((x) => x.type === 'Yes / No') ?? bank[0]; setRules([...rules, { id: `R${Date.now()}`, q: q.id, answer: answersFor(q)[0], then: kind, target: kind === 'ask' ? (bank.find((x) => x.id !== q.id)?.id ?? q.id) : tellOptions[1] }]) }}><Plus size={13} /> Add a rule</button>
+                  </div>
+                ))}
+                <div>
+                  <div className="label">Total score</div>
+                  <p className="help mb-2">Tick the questions that add up to one total, and say for each whether a higher answer is better or worse. The app turns them the same way before adding.</p>
+                  <div className="mb-2 max-w-xs"><Field label="Name of the total"><input className="input" value={totalName} onChange={(e) => setTotalName(e.target.value)} /></Field></div>
+                  <ul className="space-y-1.5">{scales.map((q) => { const on = q.id in inTotal; return (
+                    <li key={q.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-sand-200 px-3 py-2 text-sm"><label className="flex flex-1 cursor-pointer items-center gap-2.5"><input type="checkbox" className="h-4 w-4 accent-teal-600" checked={on} onChange={() => { const n = { ...inTotal }; if (on) delete n[q.id]; else n[q.id] = 'worse'; setInTotal(n) }} /><span className="text-sand-900">{q.text}</span></label>{on && <select className="input w-44 py-1.5" aria-label="Direction" value={inTotal[q.id]} onChange={(e) => setInTotal({ ...inTotal, [q.id]: e.target.value as 'better' | 'worse' })}><option value="better">Higher is better</option><option value="worse">Higher is worse</option></select>}</li>) })}</ul>
+                  <div className="mt-1 flex gap-1"><button type="button" className="btn-ghost px-2 py-0.5 text-xs" onClick={() => setInTotal(Object.fromEntries(scales.map((q) => [q.id, inTotal[q.id] ?? 'worse'])))}>Select all</button><button type="button" className="btn-ghost px-2 py-0.5 text-xs" onClick={() => setInTotal({})}>Clear</button></div>
+                  <p className="mt-2 rounded-xl bg-sand-50 p-3 text-sm text-sand-600"><strong>In plain words:</strong> {Object.keys(inTotal).length ? `“${totalName}” adds up ${Object.keys(inTotal).length} answer${Object.keys(inTotal).length > 1 ? 's' : ''}. A higher total means the patient is feeling worse.` : 'No total score for this survey.'}</p>
+                </div>
+                <div className="max-w-md"><Field label="Compare with"><select className="input"><option>The patient's A&P baseline</option><option>The previous survey</option><option>The average of the last 4 weeks</option><option>Do not compare</option></select></Field></div>
+                <Notice tone="info">Scores and care-team notices feed the alert rules. Those are set separately, so thresholds can change without publishing the survey again.</Notice>
               </div>
             )}
             {tab === 'assign' && (

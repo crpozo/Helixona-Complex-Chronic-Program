@@ -1,79 +1,84 @@
-import type { CheckinSummary, SoliAnswer } from '../../../lib/soliVoice'
+import type { CheckinKey, CheckinSummary, SoliAnswer } from '../../../lib/soliVoice'
 
-/** Soli's built-in conversation, used when the voice service is not connected. It follows the same check-in
- *  interview the service is told to hold: one category at a time, the patient answers in her own words, Soli
- *  offers a number when she gives none, and at the end shows what she heard for the patient to correct and save.
- *  Energy, mental clarity, sleep and digestion run 0 = worst, 10 = best; pain is asked last on the usual pain
- *  scale, 0 = no pain, 10 = worst pain. */
+/** Soli's built-in conversation, used when the voice service is not connected. It follows the clinic's
+ *  "Soli Daily Check-In Guide" (docs/source, Dec 15, 2026): the five approved measures with their exact anchors,
+ *  higher always means better; the patient chooses every number (Soli never suggests one); a symptom severity is
+ *  not a wellbeing score, so Soli asks again with the anchors; "move on" is respected and a skipped answer is not
+ *  a zero; at the end the patient reviews what Soli heard and nothing is submitted before she confirms. */
 export const GREET = '(The patient just opened the app. Greet her.)'
 
-type Key = keyof Omit<CheckinSummary, 'notes'>
-const cats: { key: Key; word: string; ask: string }[] = [
-  { key: 'energy', word: 'energy', ask: 'How is your energy today?' },
-  { key: 'clarity', word: 'mental clarity', ask: 'How clear is your thinking today? Any brain fog?' },
-  { key: 'sleep', word: 'sleep', ask: 'How did you sleep last night?' },
-  { key: 'digestion', word: 'digestion', ask: 'How has your digestion been today?' },
-  { key: 'pain', word: 'pain', ask: 'The last one is pain, and this one runs the usual way: 0 is no pain and 10 is the worst pain. How is your pain today?' },
+export const measures: { key: CheckinKey; label: string; low: string; high: string; symptom?: RegExp }[] = [
+  { key: 'energy', label: 'Energy', low: 'no energy', high: 'full of energy' },
+  { key: 'comfort', label: 'Physical Comfort', low: 'severe pain', high: 'no pain', symptom: /pain|hurt|ache|aching|sore/ },
+  { key: 'clarity', label: 'Mental Clarity', low: 'very foggy', high: 'clear and focused', symptom: /fog/ },
+  { key: 'sleep', label: 'Sleep Quality', low: 'very poor sleep', high: 'restful sleep' },
+  { key: 'digestion', label: 'Digestive Comfort', low: 'very uncomfortable', high: 'very comfortable' },
 ]
+const ask = (i: number) => {
+  const m = measures[i]
+  if (i === 0) return 'How is your energy right now?'
+  if (m.key === 'sleep') return `How was your sleep last night, from zero, ${m.low}, to ten, ${m.high}?`
+  return `How is your ${m.label.toLowerCase()} right now, from zero, ${m.low}, to ten, ${m.high}?`
+}
+const anchors = (i: number) => `zero means ${measures[i].low} and ten means ${measures[i].high}`
 
-export interface ScriptState { step: number; phase: 'ask' | 'confirm' | 'follow'; guess: number; scores: Partial<Record<Key, number>>; notes: string[]; done: boolean; offered: boolean }
-export const newScript = (): ScriptState => ({ step: -1, phase: 'ask', guess: 5, scores: {}, notes: [], done: false, offered: false })
+export interface ScriptState { step: number; phase: 'ask' | 'anchor' | 'change'; from: number; to: number; scores: CheckinSummary['scores']; details: CheckinSummary['details']; review: boolean; done: boolean; offered: boolean }
+const blank = (): CheckinSummary['scores'] => ({ energy: null, comfort: null, clarity: null, sleep: null, digestion: null })
+export const newScript = (): ScriptState => ({ step: -1, phase: 'ask', from: 0, to: 0, scores: blank(), details: {}, review: false, done: false, offered: false })
 
 const words: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
-function numberIn(t: string): number | undefined {
-  const d = t.match(/\b(10|[0-9])\b/); if (d) return Number(d[1])
-  const w = t.toLowerCase().match(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/); return w ? words[w[1]] : undefined
-}
-function guessFrom(t: string, pain: boolean): number {
-  const l = t.toLowerCase()
-  if (pain) return /\b(no pain|none|nothing|pain.?free)\b/.test(l) ? 0 : /worst|unbearable|excruciat/.test(l) ? 9 : /really|very|a lot|bad|awful|terrible/.test(l) ? 7 : /little|mild|slight|bit/.test(l) ? 2 : 5
-  return /terrible|awful|exhaust|drained|no energy|horrible|worst|didn.?t sleep/.test(l) ? 2 : /bad|low|poor|slow|fogg|rough|tired|not (good|great|well)|hard/.test(l) ? 3 : /great|excellent|amazing|wonderful|perfect/.test(l) ? 9 : /good|well|clear|rested/.test(l) ? 7 : 5
-}
-const hard = (key: Key, n: number) => (key === 'pain' ? n >= 6 : n <= 3)
+const numbersIn = (t: string): number[] => [...t.toLowerCase().matchAll(/\b(10|[0-9]|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/g)].map((m) => words[m[1]] ?? Number(m[1]))
+/** What she said apart from the number, kept in her own words. */
+const detailOf = (q: string) => { const t = q.replace(/\b(let'?s )?move on\b\.?/gi, '').trim(); return t.replace(/[^a-z]/gi, '').length > 12 ? t : '' }
+const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
+const yes = /\b(yes|yeah|yep|correct|right|sure|okay|ok|please|looks (good|right)|submit|confirm)\b/
 
 export function localAnswer(q: string, st: ScriptState, nextSession?: string): { ans: SoliAnswer; st: ScriptState } {
   const l = q.toLowerCase()
-  const say = (text: string, patch: Partial<ScriptState> = {}, open: string | null = null, summary: CheckinSummary | null = null) => ({ ans: { text, open, audio: null, saved: false, summary }, st: { ...st, ...patch } })
-  if (q === GREET) return say('Hello, Marisol. It is good to see you. How are you feeling, and what would you like to do today?')
+  const say = (text: string, patch: Partial<ScriptState> = {}, extra: Partial<SoliAnswer> = {}) => ({ ans: { text, open: null, audio: null, saved: false, summary: null, ...extra }, st: { ...st, ...patch } })
+  if (q === GREET) return say(`${hello()}, Marisol. How are you feeling, and what would you like to do today?`)
   if (/chest pain|can.?t breathe|trouble breathing|faint|emergency|hurt myself|kill myself/.test(l)) return say('Please call 911 now. I am an app and nobody is watching this conversation live.', { step: -1, phase: 'ask' })
 
   if (st.step >= 0) {
-    if (/\b(stop|later|not now)\b/.test(l)) return say('No problem. We can finish it later.', { step: -1, phase: 'ask' })
-    const c = cats[st.step]
-    const advance = (n: number, note?: string) => {
-      const scores = { ...st.scores, [c.key]: n }
-      const notes = note ? [...st.notes, note] : st.notes
-      const lead = hard(c.key, n) && st.phase !== 'confirm' ? `I'm sorry to hear that. I have ${n} for ${c.word}.` : `Thank you, ${n} for ${c.word}.`
-      if (c.key === 'pain' && n > 0 && st.phase !== 'follow' && !/muscle|joint/.test(l)) return say(`${lead} Is it more in the muscles or in the joints?`, { scores, notes, phase: 'follow' })
-      if (st.step + 1 < cats.length) return say(`${lead} ${cats[st.step + 1].ask}`, { scores, notes, step: st.step + 1, phase: 'ask' })
-      const s = scores as Record<Key, number>
-      const summary: CheckinSummary = { energy: s.energy, clarity: s.clarity, sleep: s.sleep, digestion: s.digestion, pain: s.pain, notes }
-      return say(`Thank you, Marisol. Here is what I heard: energy ${s.energy}, mental clarity ${s.clarity}, sleep ${s.sleep}, digestion ${s.digestion}, and pain ${s.pain}. You can change anything on the screen, then save it.`, { scores, notes, step: -1, phase: 'ask' }, null, summary)
+    if (/\b(stop|later|not now|pause)\b/.test(l)) return say('Of course. Your answers so far are kept, and we can finish later.', { step: -1, phase: 'ask' })
+    const i = st.step, m = measures[i]
+    const keep = (d: string) => (d ? { ...st.details, [m.key]: st.details[m.key] ? `${st.details[m.key]} ${d}` : d } : st.details)
+    const next = (score: number | null, details: CheckinSummary['details'], lead: string) => {
+      const scores = { ...st.scores, [m.key]: score }
+      if (i + 1 < measures.length) return say(`${lead} ${ask(i + 1)}`, { scores, details, step: i + 1, phase: 'ask' })
+      return say(`${lead} Here's what I heard. Does this look right? You can change any answer on the screen, then confirm.`, { scores, details, step: -1, phase: 'ask', review: true }, { summary: { scores, details } })
     }
-    const detail = q.trim().length > 14 ? `${c.word[0].toUpperCase()}${c.word.slice(1)}: ${q.trim()}` : undefined
-    if (st.phase === 'follow') {
-      const s = { ...st.scores } as Record<Key, number>
-      const notes = [...st.notes, `Pain: ${q.trim()}`]
-      const summary: CheckinSummary = { energy: s.energy, clarity: s.clarity, sleep: s.sleep, digestion: s.digestion, pain: s.pain, notes }
-      return say(`Thank you for telling me. Here is what I heard: energy ${s.energy}, mental clarity ${s.clarity}, sleep ${s.sleep}, digestion ${s.digestion}, and pain ${s.pain}. You can change anything on the screen, then save it.`, { notes, step: -1, phase: 'ask' }, null, summary)
+    const got = (n: number, details = st.details) => next(n, details, `${m.label}, ${n} out of ten.`)
+    const nums = numbersIn(q)
+    const moveOn = /\b(move on|skip|next|pass|not sure|don.?t know|no idea)\b/.test(l)
+
+    if (st.phase === 'change') {
+      if (nums.length) return got(nums[nums.length - 1])
+      return next(/\b(no|nope|keep)\b/.test(l) ? st.from : st.to, st.details, `${/\b(no|nope|keep)\b/.test(l) ? st.from : st.to} out of ten. I'll keep your description too.`)
     }
-    const n = numberIn(q)
-    if (st.phase === 'confirm') return advance(n ?? st.guess)
-    if (n !== undefined) return advance(n, detail)
-    const g = guessFrom(q, c.key === 'pain')
-    return say(`${hard(c.key, g) ? "I'm sorry to hear that." : 'Thank you for telling me.'} Would you say that is about a ${g}, or what number would you give your ${c.word}?`, { phase: 'confirm', guess: g, notes: detail ? [...st.notes, detail] : st.notes })
+    if (nums.length >= 2 && nums[0] !== nums[nums.length - 1] && /actually|no,|sorry|i mean|rather|change/.test(l))
+      return say(`Should I change your ${m.label.toLowerCase()} score from ${nums[0]} to ${nums[nums.length - 1]}?`, { phase: 'change', from: nums[0], to: nums[nums.length - 1], details: keep(detailOf(q)) })
+    // A symptom severity is not the wellbeing score: ask again with the anchors instead of turning the number round.
+    if (st.phase === 'ask' && nums.length === 1 && m.symptom?.test(l)) {
+      const what = m.key === 'comfort' ? 'pain' : 'brain fog'
+      return say(`That sounds uncomfortable. For your ${m.label.toLowerCase()} score, ${anchors(i)}. What number fits?`, { phase: 'anchor', details: keep(`${detailOf(q)} (${what} severity reported separately as ${nums[0]}/10)`.trim()) })
+    }
+    if (nums.length) return got(nums[nums.length - 1], st.phase === 'ask' ? keep(detailOf(q)) : st.details)
+    if (moveOn || st.phase === 'anchor') return next(null, keep(moveOn ? '' : detailOf(q)), "That's fine, we can leave that one.")
+    return say(`${i === 0 ? "Let's take it gently." : 'Thank you for telling me.'} On a scale where ${anchors(i)}, where are you right now?`, { phase: 'anchor', details: keep(detailOf(q)) })
   }
 
+  if (st.review && !st.done && yes.test(l)) return say("Your check-in is saved. Thank you for sharing how you're doing today.", { done: true, review: false }, { saved: true })
   // Asking for the check-in starts it at once. A plain "yes" starts it only after Soli has offered it.
-  if (!st.done && (/check.?in/.test(l) || (st.offered && /\b(yes|yeah|sure|okay|ok|please|let.?s)\b/.test(l)))) return say(`Good, let's do it. ${cats[0].ask}`, { step: 0, phase: 'ask', scores: {}, notes: [] })
-  if (/flare|crash|worse|awful|terrible/.test(l)) return say("I'm sorry you're not feeling well. I'm opening the flare or crash report for you.", {}, '/patient/crash')
-  if (/cancel|book|session|reschedule|appointment/.test(l)) return say(`${nextSession ? `Your next session is ${nextSession}. ` : ''}I'm opening your sessions so you can book or cancel.`, {}, '/patient/book')
-  if (/medic|supplement|pill/.test(l)) return say("I'm opening your medications and supplements. Your monthly check-in is due.", {}, '/patient/medications')
-  if (/pressure|sugar|weight|temperature|sleep|steps|measure|walk/.test(l)) return say("I'm opening your health tracking so you can record it.", {}, '/patient/tracking')
-  if (/lab|upload|document|record/.test(l)) return say("I'm opening your documents.", {}, '/patient/records')
-  if (/data|summary|pdf/.test(l)) return say("I'm opening your data and your health summary.", {}, '/patient/data')
+  if (!st.done && (/check.?in/.test(l) || (st.offered && yes.test(l)) || /let.?s/.test(l))) return say(`Let's check in. ${ask(0)}`, { step: 0, phase: 'ask', scores: blank(), details: {}, review: false })
+  if (/flare|crash|worse|awful|terrible/.test(l)) return say("I'm opening the flare or crash report for you.", {}, { open: '/patient/crash' })
+  if (/cancel|book|session|reschedule|appointment/.test(l)) return say(`${nextSession ? `Your next session is ${nextSession}. ` : ''}I'm opening your sessions so you can book or cancel.`, {}, { open: '/patient/book' })
+  if (/medic|supplement|pill/.test(l)) return say("I'm opening your medications and supplements. Your monthly check-in is due.", {}, { open: '/patient/medications' })
+  if (/pressure|sugar|weight|temperature|sleep|steps|measure|walk/.test(l)) return say("I'm opening your health tracking so you can record it.", {}, { open: '/patient/tracking' })
+  if (/lab|upload|document|record/.test(l)) return say("I'm opening your documents.", {}, { open: '/patient/records' })
+  if (/data|summary|pdf/.test(l)) return say("I'm opening your data and your health summary.", {}, { open: '/patient/data' })
   if (/pay|bill|receipt/.test(l)) return say('Your next payment is $2,000 on November 1. I can open payments if you like.')
-  if (/person|nurse|clinic|message|someone/.test(l)) return say("I'm opening a message to the clinic. They answer in 1 to 2 business days.", {}, '/patient/messages')
+  if (/person|nurse|clinic|message|someone/.test(l)) return say("I'm opening a message to the clinic. They answer in 1 to 2 business days.", {}, { open: '/patient/messages' })
   if (st.done || st.offered) return say('Of course. What would you like to do?')
-  return say("Thank you for telling me. You haven't done today's check-in yet. Shall we do it together now? It takes about a minute.", { offered: true })
+  return say("Thank you for telling me. Today's check-in is still open. Would you like to do it with me now?", { offered: true })
 }

@@ -9,10 +9,10 @@ import { seedMeds } from '../../../mock/medications'
 import { entriesFor, fmtAt, trackDefs, useTracking } from '../../../mock/tracking'
 
 const ME = 'P-0031'
-/** A higher number means feeling better, except pain, which runs the usual way (0 none, 10 worst). */
+/** The patient sees every category the same way round: a higher number means feeling better. */
 const cats: { key: string; label: string; get: (p: ScorePoint) => number }[] = [
   { key: 'energy', label: 'Energy', get: (p) => p.energy },
-  { key: 'comfort', label: 'Pain (0 none · 10 worst)', get: (p) => p.pain },
+  { key: 'comfort', label: 'Physical comfort', get: (p) => 10 - p.pain },
   { key: 'sleep', label: 'Sleep quality', get: (p) => p.sleep },
   { key: 'digestion', label: 'Digestive comfort', get: (p) => p.digestion },
 ]

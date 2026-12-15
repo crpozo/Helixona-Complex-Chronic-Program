@@ -15,6 +15,9 @@ const measures: Measure[] = [
   { key: 'energy', label: 'Energy', about: 'How much energy do you have for your usual activities today?', low: 'No energy', high: 'Full of energy', prev: 4, prompt: 'What is affecting your energy today?',
     options: ['Low energy throughout the day', 'Energy dropped suddenly', 'Energy worsened after activity', 'Needed extra rest or naps', 'Feel physically weak', 'Feel sleepy or drowsy', 'Energy comes and goes', 'Other'],
     follow: [{ q: 'When was your energy lowest?', options: ['Morning', 'Afternoon', 'Evening', 'All day', 'Not sure'] }], note: 'Anything else about your energy today?' },
+  { key: 'comfort', label: 'Physical Comfort', about: 'How comfortable is your body today? Think about aches, pain, or discomfort.', low: 'Severe pain', high: 'No pain', prev: 6, prompt: 'What kind of pain or discomfort are you experiencing?',
+    options: ['Headache', 'Migraine', 'Joint pain', 'Muscle pain', 'Bone or deep aching pain', 'Nerve pain (burning, tingling, or shooting)', 'Neck or back pain', 'Abdominal pain', 'Widespread pain', 'Other'],
+    follow: [{ q: 'Where?', options: ['Head / Face', 'Neck / Shoulders', 'Arms / Hands', 'Upper Back', 'Abdomen', 'Lower Back / Hips', 'Legs / Feet', 'All over'] }, { q: 'What does it feel like?', options: ['Aching', 'Sharp or stabbing', 'Burning', 'Throbbing', 'Pressure or tightness', 'Tingling or electric', 'Cramping'] }], note: 'Anything else about your pain?' },
   { key: 'clarity', label: 'Mental Clarity', about: 'How clearly can you think, focus, and remember things today?', low: 'Very foggy', high: 'Clear and focused', prev: 5, prompt: 'What are you noticing with your thinking or memory?',
     options: ['Trouble concentrating', 'Forgetting things', 'Difficulty finding words', 'Thinking feels slow', 'Hard to follow conversations', 'Difficulty reading or understanding information', 'Feeling mentally overwhelmed', 'Mentally tired after thinking or concentrating', 'Other'],
     follow: [{ q: 'When is your mental clarity most affected?', options: ['Morning', 'Afternoon', 'Evening', 'All day', 'Comes and goes', 'Not sure'] }], note: 'Anything else about your mental clarity?' },
@@ -24,9 +27,6 @@ const measures: Measure[] = [
   { key: 'digestion', label: 'Digestive Comfort', about: 'How comfortable has your stomach and digestion been today?', low: 'Very uncomfortable', high: 'Very comfortable', prev: 6, prompt: 'What digestive symptoms are you experiencing?',
     options: ['Diarrhea or loose stools', 'Constipation', 'Bloating', 'Gas', 'Abdominal pain or cramping', 'Nausea', 'Acid reflux or heartburn', 'Vomiting', 'Feeling unusually full', 'Poor appetite', 'Urgent need for a bowel movement', 'Other'],
     follow: [{ q: 'Have you noticed a change after eating?', options: ['Symptoms worsened', 'Symptoms improved', 'No noticeable connection', 'Not sure'] }], note: 'Anything else about your digestion?' },
-  { key: 'comfort', label: 'Pain', about: 'How much pain or physical discomfort do you have today? This one runs the usual way for pain: a higher number means more pain.', low: 'No pain', high: 'Worst pain', prev: 4, prompt: 'What kind of pain or discomfort are you experiencing?',
-    options: ['Headache', 'Migraine', 'Joint pain', 'Muscle pain', 'Bone or deep aching pain', 'Nerve pain (burning, tingling, or shooting)', 'Neck or back pain', 'Abdominal pain', 'Widespread pain', 'Other'],
-    follow: [{ q: 'Where?', options: ['Head / Face', 'Neck / Shoulders', 'Arms / Hands', 'Upper Back', 'Abdomen', 'Lower Back / Hips', 'Legs / Feet', 'All over'] }, { q: 'What does it feel like?', options: ['Aching', 'Sharp or stabbing', 'Burning', 'Throbbing', 'Pressure or tightness', 'Tingling or electric', 'Cramping'] }], note: 'Anything else about your pain?' },
 ]
 const recentTreatments = [
   { name: 'Red light therapy', when: 'Oct 21 · 2 days ago' },
@@ -98,7 +98,7 @@ export default function Survey() {
       <PatientTopBar title="Daily health check-in" back={<Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>} right={<VersionTag>Check-in v4 · draft</VersionTag>} />
       <div className="px-5 pb-8">
         <h1 className="font-display text-2xl font-semibold text-sand-900">Your Daily Health Snapshot</h1>
-        <p className="mt-1 text-[15px] text-sand-600">How are you feeling today? Move each slider to show how you're doing. <strong>For the first four, a higher number means you're feeling better. Pain comes last and runs the usual way: 0 is no pain, 10 is the worst pain.</strong> Have more to share? You can add details below any question.</p>
+        <p className="mt-1 text-[15px] text-sand-600">How are you feeling today? Move each slider to show how you're doing. <strong>A higher number means you're feeling better.</strong> Have more to share? You can add details below any question.</p>
         <Link to="/patient/crash" className="mt-3 flex items-center gap-2 rounded-xl bg-bad-100 px-3.5 py-2.5 text-sm font-semibold text-bad-700"><AlertTriangle size={16} /> New concerning symptoms?</Link>
         <Link to="/patient/assistant" className="card mt-4 flex items-center gap-3 border-teal-400 p-3"><CompanionOrb size={40} quiet /><span className="flex-1"><span className="block text-sm font-semibold text-sand-900">Rather talk than fill in a form?</span><span className="block text-xs text-sand-500">Soli asks you the same questions out loud and writes down your answers.</span></span></Link>
         <div className="mt-6 space-y-4">
@@ -114,7 +114,7 @@ export default function Survey() {
                 <span>Yesterday: <strong className="text-sand-700">{m.prev}</strong>{v === undefined ? ' · not yet answered' : same.includes(m.key) ? ' · same as yesterday' : ''}</span>
                 {v === undefined && <button type="button" onClick={() => { set(m.key, m.prev); setSame([...same, m.key]) }} className="rounded-full border border-sand-300 px-3 py-1.5 text-xs font-semibold text-sand-800">Same as yesterday</button>}
               </div>
-              {v !== undefined && (m.key === 'comfort' ? v >= 6 : v <= 4) && !isOpen && <p className="mt-2 text-sm text-sand-600">Having a difficult day? You can tell us a little more.</p>}
+              {v !== undefined && v <= 4 && !isOpen && <p className="mt-2 text-sm text-sand-600">Having a difficult day? You can tell us a little more.</p>}
               <button type="button" aria-expanded={isOpen} onClick={() => setOpenD(isOpen ? openD.filter((k) => k !== m.key) : [...openD, m.key])} className="mt-3 flex w-full items-center justify-between rounded-xl bg-sand-50 px-3 py-2.5 text-sm font-medium text-sand-800"><span>{isOpen ? 'Hide details' : '+ Add details (optional)'}{n > 0 && <span className="ml-2 rounded-full bg-sand-900 px-2 py-0.5 text-[11px] text-white">{n} selected</span>}</span><ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} /></button>
               {isOpen && <div className="mt-3 space-y-4">
                 <div><div className="mb-2 text-sm font-semibold text-sand-900">{m.prompt}</div><Chips options={m.options} selected={picks[m.key] ?? []} onToggle={(o) => toggleIn(m.key, o)} /></div>

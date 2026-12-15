@@ -11,9 +11,10 @@ export const voiceUrl = (): string => {
 }
 
 export interface SoliTurn { role: 'user' | 'assistant'; text: string }
-/** What Soli heard in a voice check-in, shown to the patient to correct and save. Energy, clarity, sleep and
- *  digestion: 0 = worst, 10 = best. Pain: 0 = no pain, 10 = worst pain. */
-export interface CheckinSummary { energy: number; clarity: number; sleep: number; digestion: number; pain: number; notes: string[] }
+/** What Soli heard in a voice check-in, shown to the patient to correct and confirm. Every score runs 0 to 10 and
+ *  higher means better. null = skipped (never the same as zero). Details are the patient's own words. */
+export type CheckinKey = 'energy' | 'comfort' | 'clarity' | 'sleep' | 'digestion'
+export interface CheckinSummary { scores: Record<CheckinKey, number | null>; details: Partial<Record<CheckinKey, string>> }
 export interface SoliAnswer { text: string; open: string | null; saved: boolean; audio: string | null; summary?: CheckinSummary | null }
 
 export async function soliReply(messages: SoliTurn[], voice: boolean): Promise<SoliAnswer> {
