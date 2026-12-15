@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, LayoutGrid, Mic, MicOff, Phone, Send, Settings, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Check, LayoutGrid, Mic, MicOff, Minus, Phone, Plus, Send, Settings, Volume2, VolumeX } from 'lucide-react'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { CLINIC_PHONE, officeOpen } from '../../../components/CallClinic'
 import { CompanionOrb } from '../../../components/CompanionOrb'
 import { patientSessions, useStore } from '../../../mock/store'
 import { patientMode, setPatientMode, useTracking } from '../../../mock/tracking'
-import { soliReply, speak, startListening, stopSpeaking, voiceUrl, type Listener, type SoliAnswer, type SoliTurn } from '../../../lib/soliVoice'
+import { soliReply, speak, startListening, stopSpeaking, voiceUrl, type CheckinSummary, type Listener, type SoliAnswer, type SoliTurn } from '../../../lib/soliVoice'
+import { GREET, localAnswer, newScript } from './soliScript'
 
 /** Soli, the patient's AI companion. One voice conversation: Soli greets the patient, the patient says what she
  *  would like to do, and Soli helps (she recommends the daily check-in when it is not done and can do it by
@@ -14,31 +15,7 @@ import { soliReply, speak, startListening, stopSpeaking, voiceUrl, type Listener
  *  medical advice and points to the care team or 911 when she should. With the voice service connected the
  *  answers come from it; without it a small built-in script answers so the demo still works. */
 interface Line { who: 'me' | 'ai'; text: string }
-const GREET = '(The patient just opened the app. Greet her.)'
-const checkin = ['How is your energy today, from 0, the worst, to 10, the best?', 'And how comfortable does your body feel, 0 to 10?', 'Do you have any brain fog today?', 'How did you sleep last night?', 'How is your digestion today?', 'Did you do anything today I should note? A walk, a trip, a treatment somewhere else?']
-
-/** Built-in answers, used only when the voice service is not connected. */
-function localAnswer(q: string, st: { step: number; done: boolean; offered: boolean }): SoliAnswer & { step: number; done?: boolean; offered?: boolean } {
-  const l = q.toLowerCase(); const a = (text: string, open: string | null = null, step = st.step, extra: { saved?: boolean; done?: boolean } = {}) => ({ text, open, audio: null, saved: !!extra.saved, step, done: extra.done })
-  if (q === GREET) return a('Hello sunshine. Good to see you, Marisol. How are you feeling, and what would you like to do today?')
-  if (/chest pain|can.?t breathe|trouble breathing|faint|emergency/.test(l)) return a('Please call 911 now. I am an app and nobody is watching this conversation live.', null, -1)
-  if (st.step >= 0) {
-    if (/stop|later|not now/.test(l)) return a('No problem. We can finish it later.', null, -1)
-    if (st.step + 1 < checkin.length) return a(`Thank you. ${checkin[st.step + 1]}`, null, st.step + 1)
-    return a("Thank you, I have it all. Your check-in is saved, and your care team will see it during clinic hours.", null, -1, { saved: true, done: true })
-  }
-  if (!st.done && (/check.?in/.test(l) || (st.offered && /\b(yes|sure|okay|ok|please|let.?s)\b/.test(l)))) return a(`Lovely. ${checkin[0]}`, null, 0)
-  if (/flare|crash|worse|awful|terrible/.test(l)) return a("I'm sorry you're not feeling well. I'm opening the flare or crash report for you.", '/patient/crash')
-  if (/cancel|book|session|reschedule|appointment/.test(l)) { const s = patientSessions()[0]; return a(`${s ? `Your next session is ${s.what}, ${s.when}. ` : ''}I'm opening your sessions so you can book or cancel.`, '/patient/book') }
-  if (/medic|supplement|pill/.test(l)) return a("I'm opening your medications and supplements. Your monthly check-in is due.", '/patient/medications')
-  if (/pressure|sugar|weight|temperature|sleep|steps|measure|walk/.test(l)) return a("I'm opening your health tracking so you can record it.", '/patient/tracking')
-  if (/lab|upload|document|record/.test(l)) return a("I'm opening your documents.", '/patient/records')
-  if (/data|summary|pdf/.test(l)) return a("I'm opening your data and your health summary.", '/patient/data')
-  if (/pay|bill|receipt/.test(l)) return a('Your next payment is $2,000 on November 1. I can open payments if you like.')
-  if (/person|nurse|clinic|message|someone/.test(l)) return a("I'm opening a message to the clinic. They answer in 1 to 2 business days.", '/patient/messages')
-  if (st.done || st.offered) return a('Of course. What would you like to do?')
-  return { ...a("Thank you for telling me. You haven't done today's check-in yet. Would you like to do it with me now? It takes about a minute."), offered: true }
-}
+const ROWS: [keyof Omit<CheckinSummary, 'notes'>, string, string][] = [['energy', 'Energy', '0 worst · 10 best'], ['clarity', 'Mental clarity', '0 worst · 10 best'], ['sleep', 'Sleep', '0 worst · 10 best'], ['digestion', 'Digestion', '0 worst · 10 best'], ['pain', 'Pain', '0 none · 10 worst']]
 
 export default function Assistant() {
   useStore(); useTracking()
@@ -56,7 +33,8 @@ export default function Assistant() {
   const mic = useRef<Listener | null>(null)
   const rec = useRef<{ stop: () => void } | null>(null)
   const hist = useRef<SoliTurn[]>([])
-  const local = useRef({ step: -1, done: false, offered: false })
+  const local = useRef(newScript())
+  const [summary, setSummary] = useState<CheckinSummary | null>(null)
   const busy = useRef(false)
   const soundRef = useRef(sound); soundRef.current = sound
   const live = useRef(true)
@@ -64,7 +42,7 @@ export default function Assistant() {
   useEffect(() => {
     const box = end.current?.parentElement as HTMLElement | null
     if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
-  }, [lines, partial, thinking])
+  }, [lines, partial, thinking, summary])
   useEffect(() => () => { live.current = false; mic.current?.stop(); rec.current?.stop(); stopSpeaking() }, [])
 
   /** One exchange: what the patient said goes in, Soli's answer comes back, is shown and spoken. */
@@ -78,17 +56,25 @@ export default function Assistant() {
       if (!voiceUrl()) throw new Error('offline')
       ans = await soliReply(hist.current, soundRef.current)
     } catch {
-      const r = localAnswer(said, local.current); local.current = { step: r.step, done: local.current.done || !!r.done, offered: local.current.offered || !!r.offered }; ans = r
+      const s = patientSessions()[0]
+      const r = localAnswer(said, local.current, s ? `${s.what}, ${s.when}` : undefined); local.current = r.st; ans = r.ans
     }
     if (!live.current) return
     hist.current.push({ role: 'assistant', text: ans.text })
     setThinking(false); setLines((x) => [...x, { who: 'ai', text: ans.text }])
     if (ans.saved) setSaved(true)
+    if (ans.summary) { setSummary(ans.summary); setSaved(false) }
     if (soundRef.current) { setSpeaking(true); await speak(ans.text, ans.audio); setSpeaking(false) }
     busy.current = false
     if (ans.open && live.current) setTimeout(() => live.current && nav(ans.open!), soundRef.current ? 400 : 1800)
   }
 
+  const saveCheckin = () => {
+    setSaved(true); local.current = { ...local.current, done: true }
+    const t = 'Saved. Your care team will see it during clinic hours. Is there anything else you would like to do?'
+    hist.current.push({ role: 'user', text: '(The patient reviewed the summary on screen and saved the check-in. It is done.)' }, { role: 'assistant', text: t })
+    setLines((x) => [...x, { who: 'ai', text: t }])
+  }
   const stopMic = () => { mic.current?.stop(); mic.current = null; rec.current?.stop(); rec.current = null; setListening(false); setPartial('') }
   /** The browser's own speech recognition: used when the voice service is not connected. */
   const browserMic = () => {
@@ -148,7 +134,23 @@ export default function Assistant() {
         <div className="-mx-1 min-h-0 flex-1 space-y-2.5 overflow-y-auto px-1 py-1" aria-live="polite">
           {lines.map((m, i) => <div key={i} className={`flex ${m.who === 'me' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[84%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${m.who === 'me' ? 'bg-teal-100 text-sand-900' : 'bg-white text-sand-800 shadow-sm'}`}>{m.text}</div></div>)}
           {partial && <div className="flex justify-end"><div className="max-w-[84%] rounded-2xl bg-teal-50 px-3.5 py-2.5 text-[15px] italic leading-relaxed text-sand-500">{partial}</div></div>}
-          {saved && <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sand-700"><Check size={14} /> Check-in saved</div>}
+          {summary && !saved && <div className="card border-teal-400 p-3.5">
+            <div className="text-sm font-semibold text-sand-900">Here is what I heard</div>
+            <p className="text-xs text-sand-500">Change anything that is not right, then save.</p>
+            <div className="mt-2 divide-y divide-sand-200">
+              {ROWS.map(([k, label, hint]) => <div key={k} className="flex items-center justify-between gap-2 py-1.5">
+                <div><div className="text-sm font-medium text-sand-900">{label}</div><div className="text-[11px] text-sand-500">{hint}</div></div>
+                <div className="flex items-center gap-2">
+                  <button type="button" aria-label={`Lower ${label}`} onClick={() => setSummary({ ...summary, [k]: Math.max(0, summary[k] - 1) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-sand-300 text-sand-800"><Minus size={14} /></button>
+                  <span className="w-6 text-center text-base font-semibold text-sand-900" aria-label={`${label} ${summary[k]}`}>{summary[k]}</span>
+                  <button type="button" aria-label={`Raise ${label}`} onClick={() => setSummary({ ...summary, [k]: Math.min(10, summary[k] + 1) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-sand-300 text-sand-800"><Plus size={14} /></button>
+                </div>
+              </div>)}
+            </div>
+            {summary.notes.length > 0 && <ul className="mt-2 space-y-1 text-xs text-sand-600">{summary.notes.map((n, i) => <li key={i}>· {n}</li>)}</ul>}
+            <button type="button" onClick={saveCheckin} className="btn-primary mt-3 w-full py-2.5 text-sm">Save check-in</button>
+          </div>}
+          {saved && <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sand-700"><Check size={14} /> Check-in saved · your care team will see it during clinic hours</div>}
           <div ref={end} />
         </div>
           <div className="mt-1 flex shrink-0 flex-col items-center">

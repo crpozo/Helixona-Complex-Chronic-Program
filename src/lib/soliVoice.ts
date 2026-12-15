@@ -1,5 +1,5 @@
-/** Soli's voice service (demo): speech-to-text by AssemblyAI, answers by a model on Amazon Bedrock and the
- *  spoken reply by Amazon Polly, all behind one address in the clinic's AWS account (see `infra/soli-voice`).
+/** Soli's voice service (demo): speech-to-text, the answer (a model on its LLM Gateway) and the spoken reply
+ *  (voice Montgomery) all come from AssemblyAI, behind one address in the clinic's AWS account (see `infra/soli-voice`).
  *  The address is set once here after the service is deployed. Without it Soli falls back to the browser's own
  *  voice and a small set of built-in answers, so the demo never breaks. */
 const SOLI_VOICE_URL = 'https://lznfce52xbgmzazw22d5zoj2yy0eamjh.lambda-url.us-west-2.on.aws/'
@@ -11,7 +11,10 @@ export const voiceUrl = (): string => {
 }
 
 export interface SoliTurn { role: 'user' | 'assistant'; text: string }
-export interface SoliAnswer { text: string; open: string | null; saved: boolean; audio: string | null }
+/** What Soli heard in a voice check-in, shown to the patient to correct and save. Energy, clarity, sleep and
+ *  digestion: 0 = worst, 10 = best. Pain: 0 = no pain, 10 = worst pain. */
+export interface CheckinSummary { energy: number; clarity: number; sleep: number; digestion: number; pain: number; notes: string[] }
+export interface SoliAnswer { text: string; open: string | null; saved: boolean; audio: string | null; summary?: CheckinSummary | null }
 
 export async function soliReply(messages: SoliTurn[], voice: boolean): Promise<SoliAnswer> {
   const r = await fetch(`${voiceUrl()}reply`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, voice }) })
