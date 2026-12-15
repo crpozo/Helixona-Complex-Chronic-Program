@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { getPathway } from '../../../mock/questionnaire'
 import { KeyRound, Link2, ShieldCheck } from 'lucide-react'
 import { PhoneFrame, Wordmark } from '../../../components/PhoneFrame'
-import { Pill, ToConfirm } from '../../../components/ui'
+import { Pill } from '../../../components/ui'
 import { notify } from '../../../mock/store'
 
 export default function InvitationLanding() {
@@ -14,10 +14,12 @@ export default function InvitationLanding() {
   return (
     <PhoneFrame>
       <div className="flex flex-1 flex-col">
-        <div className="bg-teal-800 px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-8 text-white">
+        <div className={`bg-teal-800 px-6 text-white ${step === 'landing' ? 'pt-[max(2.25rem,env(safe-area-inset-top))] pb-8' : 'pt-[max(2.25rem,env(safe-area-inset-top))] pb-9'}`}>
           <Wordmark light size="sm" />
-          <h1 className="mt-5 font-display text-[28px] leading-[1.1] font-semibold">You've been invited by Helixona</h1>
-          <p className="mt-2.5 text-teal-100 text-sm leading-relaxed">Ana, your patient advisor, has set up your private intake for {getPathway() === 'chronic' ? 'the Complex Chronic Program. Allow 45–90 minutes; you' : 'Health Optimization. You'} can stop and come back anytime.</p>
+          {step === 'landing' && <>
+            <h1 className="mt-4 font-display text-[26px] leading-[1.1] font-semibold">You've been invited by Helixona</h1>
+            <p className="mt-2 text-teal-100 text-sm leading-relaxed">Ana, your patient advisor, has set up your private intake for {getPathway() === 'chronic' ? 'the Complex Chronic Program. Allow 45–90 minutes; you' : 'Health Optimization. You'} can stop and come back anytime.</p>
+          </>}
         </div>
 
         <div className="-mt-5 flex flex-1 flex-col rounded-t-3xl bg-sand-50 px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -28,7 +30,7 @@ export default function InvitationLanding() {
                 <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-base font-semibold text-sand-900">Marisol A.</span><span className="text-xs text-sand-500">Expires Oct 10, 2026</span></div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5"><Pill tone="teal">Intake questionnaire</Pill><Pill tone="teal">10 documents to sign</Pill></div>
               </div>
-              <p className="mt-5 text-sm font-medium text-sand-600">First, let's confirm it's you. Choose one:</p>
+              <p className="mt-4 text-sm font-medium text-sand-600">First, let's confirm it's you. Choose one:</p>
               <div className="mt-2.5 space-y-2.5">
                 <button onClick={() => setStep('verify-link')} className="card flex w-full items-center gap-3.5 p-3.5 text-left hover:border-teal-300">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Link2 size={20} /></span>
@@ -39,8 +41,7 @@ export default function InvitationLanding() {
                   <span className="flex-1"><span className="block font-semibold text-sand-900">Text me a 6-digit code</span><span className="block text-sm text-sand-500">To the phone ending in •0142</span></span>
                 </button>
               </div>
-              <div className="mt-6 text-xs leading-relaxed text-sand-500">
-                <ToConfirm>final sign-in method chosen by Carlos</ToConfirm>
+              <div className="mt-3 text-xs leading-relaxed text-sand-500">
                 <p className="mt-2">Your answers are encrypted and only visible to your Helixona care team.</p>
               </div>
             </>
@@ -73,19 +74,20 @@ export default function InvitationLanding() {
           )}
 
           {step === 'verified' && (
-            <div className="text-center pt-6">
-              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-ok-100 text-ok-700"><ShieldCheck size={30} /></span>
-              <h2 className="mt-4 text-xl font-semibold text-sand-900">Welcome, Marisol</h2>
-              <p className="mt-2 text-sand-600">You're verified. Here's what we'll do together:</p>
-              <ol className="mt-5 space-y-3 text-left">
+            <div className="flex flex-1 flex-col text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ok-100 text-ok-700"><ShieldCheck size={24} /></span>
+              <h2 className="mt-2.5 text-xl font-semibold text-sand-900">Welcome, Marisol</h2>
+              <p className="mt-1 text-[15px] text-sand-600">You're verified. Here's what we'll do together:</p>
+              <ol className="mt-4 space-y-2 text-left">
                 {[['Health questionnaire', getPathway() === 'chronic' ? 'Allow 45–90 minutes · save and return anytime' : 'Save and return anytime'], ['Upload documents', 'Insurance card, ID, medication list, recent labs'], ['Review and sign 10 consents', 'Takes about 15 minutes']].map(([t, d], i) => (
-                  <li key={t} className="card flex items-center gap-3 p-3.5">
+                  <li key={t} className="card flex items-center gap-3 p-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-sm font-bold text-white">{i + 1}</span>
                     <span><span className="block font-semibold text-sand-900">{t}</span><span className="block text-sm text-sand-500">{d}</span></span>
                   </li>
                 ))}
               </ol>
-              <button onClick={() => { try { sessionStorage.removeItem('hlx-story-intro') } catch { /* ignore */ } nav('/patient/intake') }} className="btn-primary btn-lg mt-8 w-full">Start the questionnaire</button>
+              <div className="h-5 shrink-0" />
+              <button onClick={() => { try { sessionStorage.removeItem('hlx-story-intro') } catch { /* ignore */ } nav('/patient/intake') }} className="btn-primary btn-lg mt-auto w-full">Start the questionnaire</button>
             </div>
           )}
         </div>
