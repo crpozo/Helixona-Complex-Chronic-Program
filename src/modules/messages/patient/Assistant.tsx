@@ -149,7 +149,7 @@ export default function Assistant() {
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send() }} className="mt-2.5 flex shrink-0 gap-2"><input className="input text-[16px]" placeholder="Or type instead…" aria-label="Type to Soli" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim() || thinking || speaking} className="btn-primary px-4"><Send size={16} /></button></form>
         <p className="mt-2 shrink-0 text-center text-[11px] leading-snug text-sand-600">Soli is an AI companion, not a clinician, and nobody listens to this conversation live. In an emergency call 911.</p>
-        <CallClinic className="mt-2 shrink-0" />
+        <CallClinic compact className="mt-2 shrink-0" />
         {patientMode() === 'companion'
           ? <button onClick={() => { setPatientMode('classic'); nav('/patient/home') }} className="btn-ghost mt-1 w-full shrink-0 py-1.5 text-sm"><LayoutGrid size={15} /> Use the app normally</button>
           : <button onClick={() => setPatientMode('companion')} className="btn-ghost mt-1 w-full shrink-0 py-1.5 text-sm">Make Soli my home screen</button>}
