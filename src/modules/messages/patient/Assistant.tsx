@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, LayoutGrid, Mic, MicOff, Send, Settings, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Check, LayoutGrid, Mic, MicOff, Phone, Send, Settings, Volume2, VolumeX } from 'lucide-react'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
-import { CallClinic } from '../../../components/CallClinic'
+import { CLINIC_PHONE, officeOpen } from '../../../components/CallClinic'
 import { CompanionOrb } from '../../../components/CompanionOrb'
 import { patientSessions, useStore } from '../../../mock/store'
 import { patientMode, setPatientMode, useTracking } from '../../../mock/tracking'
@@ -128,31 +128,45 @@ export default function Assistant() {
     <PhoneFrame>
       <PatientTopBar title="Soli" back={patientMode() === 'companion' ? <Link to="/patient/settings" aria-label="Settings" className="btn-ghost px-2 py-1 text-sm"><Settings size={16} /></Link> : <Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>}
         right={<button onClick={() => { if (sound) stopSpeaking(); setSound(!sound) }} aria-pressed={sound} aria-label={sound ? 'Turn Soli’s voice off' : 'Turn Soli’s voice on'} className="btn-ghost px-2 py-1 text-sm">{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>} />
-      {/* The whole screen fits the phone: only the transcript scrolls, and the sphere gets smaller once the talk starts. */}
+      {/* The whole screen fits the phone. Before the talk starts the sphere, the greeting and the microphone sit
+          together in the middle; once it starts the sphere moves up small and the transcript takes the room.
+          Typing and the two small actions stay docked at the bottom. */}
       <div className="flex min-h-0 flex-1 flex-col px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="flex shrink-0 flex-col items-center text-center">
-          <h1 className={`font-display font-semibold leading-tight text-sand-900 ${talking ? 'text-xl' : 'text-[26px]'}`}>Good evening, <span className="text-[#a8843f]">Marisol</span></h1>
-          <div className={talking ? 'my-2' : 'mb-3 mt-5'}><CompanionOrb size={talking ? 72 : roomy ? 176 : 124} active={speaking || thinking || listening} quiet={talking} /></div>
-        </div>
+        {!talking && <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+          <CompanionOrb size={roomy ? 200 : 132} active={listening} />
+          <h1 className="mt-7 font-display text-[28px] font-semibold leading-tight text-sand-900">Good evening, <span className="text-[#a8843f]">Marisol</span></h1>
+          <div className="mt-1.5 flex items-center gap-1.5 text-sm text-sand-500"><span className={`h-1.5 w-1.5 rounded-full ${listening || speaking || thinking ? 'bg-[#a8843f]' : 'bg-sand-400'}`} />{state}</div>
+          <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to Soli'} className={`mt-4 flex h-[72px] w-[72px] items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{listening ? <Mic size={28} /> : <MicOff size={28} />}</button>
+          {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
+        </div>}
 
+        {talking && <>
+          <div className="flex shrink-0 items-center justify-center gap-3 pb-2">
+            <CompanionOrb size={56} active={speaking || thinking || listening} quiet />
+            <div className="text-left"><div className="font-display text-lg font-semibold leading-tight text-sand-900">Soli</div><div className="flex items-center gap-1.5 text-xs text-sand-500"><span className={`h-1.5 w-1.5 rounded-full ${listening || speaking || thinking ? 'bg-[#a8843f]' : 'bg-sand-400'}`} />{state}</div></div>
+          </div>
         <div className="-mx-1 min-h-0 flex-1 space-y-2.5 overflow-y-auto px-1 py-1" aria-live="polite">
           {lines.map((m, i) => <div key={i} className={`flex ${m.who === 'me' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[84%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${m.who === 'me' ? 'bg-teal-100 text-sand-900' : 'bg-white text-sand-800 shadow-sm'}`}>{m.text}</div></div>)}
           {partial && <div className="flex justify-end"><div className="max-w-[84%] rounded-2xl bg-teal-50 px-3.5 py-2.5 text-[15px] italic leading-relaxed text-sand-500">{partial}</div></div>}
           {saved && <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sand-700"><Check size={14} /> Check-in saved</div>}
           <div ref={end} />
         </div>
+          <div className="mt-1 flex shrink-0 flex-col items-center">
+            <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to Soli'} className={`mt-1.5 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{listening ? <Mic size={24} /> : <MicOff size={24} />}</button>
+            {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
+          </div>
+        </>}
 
-        <div className="mt-2 flex shrink-0 flex-col items-center">
-          <div className="flex items-center gap-1.5 text-sm text-sand-500"><span className={`h-1.5 w-1.5 rounded-full ${listening || speaking || thinking ? 'bg-[#a8843f]' : 'bg-sand-400'}`} />{state}</div>
-          <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to Soli'} className={`mt-1.5 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{listening ? <Mic size={24} /> : <MicOff size={24} />}</button>
-          {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
+        <form onSubmit={(e) => { e.preventDefault(); send() }} className="mt-3 flex shrink-0 gap-2"><input className="input text-[16px]" placeholder="Or type instead…" aria-label="Type to Soli" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim() || thinking || speaking} className="btn-primary px-4"><Send size={16} /></button></form>
+        <div className="mt-2.5 grid shrink-0 grid-cols-2 gap-2">
+          {officeOpen()
+            ? <a href="tel:+19492572644" className="btn-secondary px-2 py-2 text-[11px]"><Phone size={13} /> Call the clinic</a>
+            : <button type="button" disabled aria-disabled className="btn-secondary cursor-not-allowed border-sand-300 bg-sand-100 px-2 py-2 text-[11px] text-sand-400 opacity-100"><Phone size={13} /> Office closed</button>}
+          {patientMode() === 'companion'
+            ? <button onClick={() => { setPatientMode('classic'); nav('/patient/home') }} className="btn-secondary px-2 py-2 text-[11px]"><LayoutGrid size={13} /> Use the app</button>
+            : <button onClick={() => setPatientMode('companion')} className="btn-secondary px-2 py-2 text-[11px]">Make Soli my home</button>}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); send() }} className="mt-2.5 flex shrink-0 gap-2"><input className="input text-[16px]" placeholder="Or type instead…" aria-label="Type to Soli" value={text} onChange={(e) => setText(e.target.value)} /><button type="submit" aria-label="Send" disabled={!text.trim() || thinking || speaking} className="btn-primary px-4"><Send size={16} /></button></form>
-        <p className="mt-2 shrink-0 text-center text-[11px] leading-snug text-sand-600">Soli is an AI companion, not a clinician, and nobody listens to this conversation live. In an emergency call 911.</p>
-        <CallClinic compact className="mt-2 shrink-0" />
-        {patientMode() === 'companion'
-          ? <button onClick={() => { setPatientMode('classic'); nav('/patient/home') }} className="btn-ghost mt-1 w-full shrink-0 py-1.5 text-sm"><LayoutGrid size={15} /> Use the app normally</button>
-          : <button onClick={() => setPatientMode('companion')} className="btn-ghost mt-1 w-full shrink-0 py-1.5 text-sm">Make Soli my home screen</button>}
+        <p className="mt-2 shrink-0 text-center text-[11px] leading-snug text-sand-500">{officeOpen() ? `${CLINIC_PHONE} · Mon–Fri, 8 AM–5 PM. ` : 'Office open Mon–Fri, 8 AM–5 PM. '}Soli is an AI companion, not a clinician, and nobody listens live. In an emergency call 911.</p>
       </div>
     </PhoneFrame>
   )

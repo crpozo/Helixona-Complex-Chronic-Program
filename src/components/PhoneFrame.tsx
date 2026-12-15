@@ -13,7 +13,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
         el.style.height = ''
         fr.style.setProperty('zoom', '1')
         const top = fr.getBoundingClientRect().top + window.scrollY
-        fr.style.setProperty('zoom', String(Math.min(1, Math.max(0.5, (window.innerHeight - top - 28) / 894))))
+        fr.style.setProperty('zoom', String(Math.min(1, Math.max(0.5, (window.innerHeight - top - 28) / 820))))
         return
       }
       fr.style.removeProperty('zoom')
@@ -27,7 +27,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
     <div className="flex justify-center md:pt-5 md:pb-2">
       <div ref={frame} className="relative w-full md:w-[422px] md:rounded-[3.6rem] md:border-[10px] md:border-sand-900 md:bg-sand-900 md:shadow-2xl">
         <div className="absolute left-1/2 top-[11px] z-20 hidden h-[30px] w-[112px] -translate-x-1/2 rounded-full bg-black md:block" />
-        <div ref={box} className="phone-scroll relative flex h-[100dvh] min-h-0 flex-col overflow-y-auto bg-sand-50 md:h-[874px] md:rounded-[3rem]">
+        <div ref={box} className="phone-scroll relative flex h-[100dvh] min-h-0 flex-col overflow-y-auto bg-sand-50 md:h-[800px] md:rounded-[3rem]">
           {children}
         </div>
       </div>
