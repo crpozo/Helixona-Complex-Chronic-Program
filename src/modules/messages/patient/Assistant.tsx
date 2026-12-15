@@ -122,7 +122,7 @@ export default function Assistant() {
   const send = () => { const q = text.trim(); if (!q) return; setText(''); if (hist.current.length === 0) hist.current.push({ role: 'user', text: GREET }, { role: 'assistant', text: 'Hello Marisol.' }); turn(q) }
 
   const talking = lines.length > 0 || !!partial || thinking
-  const roomy = typeof window !== 'undefined' && window.innerHeight >= 840
+  const roomy = typeof window !== 'undefined' && (window.innerHeight >= 840 || window.matchMedia('(min-width: 768px)').matches)
   const state = speaking ? 'Soli is speaking' : thinking ? 'Soli is thinking…' : listening ? 'Listening… tap the mic when you are done' : lines.length ? 'Tap the mic to keep talking' : 'Tap the mic and Soli will say hello'
   return (
     <PhoneFrame>

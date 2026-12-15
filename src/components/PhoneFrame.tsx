@@ -1,24 +1,33 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-/** Patient routes render inside a phone frame on desktop; full-bleed on real phones. */
+/** Patient routes render inside a phone on desktop and full-bleed on real phones. The desktop phone has the
+ *  proportions of a current iPhone (402 x 874 points) and is scaled down as a whole to fit the window, so the
+ *  screen inside always looks the way it does on the real device. */
 export function PhoneFrame({ children }: { children: ReactNode }) {
-  // On a real phone the screen takes exactly the height left under whatever sits above it, so a short screen
-  // shows whole, with no page scroll.
+  const frame = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const fit = () => {
-      const el = box.current; if (!el) return
-      if (window.matchMedia('(min-width: 768px)').matches) { el.style.height = ''; return }
+      const el = box.current, fr = frame.current; if (!el || !fr) return
+      if (window.matchMedia('(min-width: 768px)').matches) {
+        el.style.height = ''
+        fr.style.setProperty('zoom', '1')
+        const top = fr.getBoundingClientRect().top + window.scrollY
+        fr.style.setProperty('zoom', String(Math.min(1, Math.max(0.5, (window.innerHeight - top - 28) / 894))))
+        return
+      }
+      fr.style.removeProperty('zoom')
+      // On a real phone the screen takes exactly the height left under whatever sits above it.
       el.style.height = `${Math.max(480, window.innerHeight - Math.round(el.getBoundingClientRect().top + window.scrollY))}px`
     }
     fit(); window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [])
   return (
-    <div className="flex justify-center md:py-8">
-      <div className="relative w-full max-w-[420px] md:rounded-[2.6rem] md:border-[10px] md:border-sand-900 md:bg-sand-900 md:shadow-2xl">
-        <div className="hidden md:block absolute left-1/2 top-0 z-10 h-6 w-32 -translate-x-1/2 rounded-b-2xl bg-sand-900" />
-        <div ref={box} className="phone-scroll relative flex h-[100dvh] min-h-0 flex-col overflow-y-auto bg-sand-50 md:h-[min(860px,calc(100vh-170px))] md:min-h-[560px] md:rounded-[2rem]">
+    <div className="flex justify-center md:pt-5 md:pb-2">
+      <div ref={frame} className="relative w-full md:w-[422px] md:rounded-[3.6rem] md:border-[10px] md:border-sand-900 md:bg-sand-900 md:shadow-2xl">
+        <div className="absolute left-1/2 top-[11px] z-20 hidden h-[30px] w-[112px] -translate-x-1/2 rounded-full bg-black md:block" />
+        <div ref={box} className="phone-scroll relative flex h-[100dvh] min-h-0 flex-col overflow-y-auto bg-sand-50 md:h-[874px] md:rounded-[3rem]">
           {children}
         </div>
       </div>
@@ -28,7 +37,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 
 export function PatientTopBar({ title, back, right }: { title?: string; back?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sand-50/95 px-4 pt-7 pb-3 backdrop-blur md:pt-9">
+    <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sand-50/95 px-4 pt-7 pb-3 backdrop-blur md:pt-[52px]">
       <div className="min-w-[48px]">{back}</div>
       <div className="truncate text-sm font-semibold text-sand-800">{title}</div>
       <div className="min-w-[48px] text-right">{right}</div>
