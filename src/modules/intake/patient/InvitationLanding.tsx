@@ -14,33 +14,34 @@ export default function InvitationLanding() {
   return (
     <PhoneFrame>
       <div className="flex flex-1 flex-col">
-        <div className="bg-teal-800 px-6 pt-14 pb-10 text-white">
-          <Wordmark light size="md" />
-          <h1 className="mt-6 font-display text-[30px] leading-[1.1] font-semibold">You've been invited by Helixona</h1>
-          <p className="mt-3 text-teal-100 text-[15px]">Ana, your patient advisor, has set up your private intake for {getPathway() === 'chronic' ? 'the Complex Chronic Program. Allow 45–90 minutes; you' : 'Health Optimization. You'} can stop and come back anytime.</p>
+        <div className="bg-teal-800 px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-8 text-white">
+          <Wordmark light size="sm" />
+          <h1 className="mt-5 font-display text-[28px] leading-[1.1] font-semibold">You've been invited by Helixona</h1>
+          <p className="mt-2.5 text-teal-100 text-sm leading-relaxed">Ana, your patient advisor, has set up your private intake for {getPathway() === 'chronic' ? 'the Complex Chronic Program. Allow 45–90 minutes; you' : 'Health Optimization. You'} can stop and come back anytime.</p>
         </div>
 
-        <div className="-mt-5 flex-1 rounded-t-3xl bg-sand-50 px-5 pt-6 pb-8">
+        <div className="-mt-5 flex flex-1 flex-col rounded-t-3xl bg-sand-50 px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {step === 'landing' && (
             <>
-              <div className="card p-4">
+              <div className="card p-3.5">
                 <div className="eyebrow">Invitation for</div>
-                <div className="mt-0.5 text-lg font-semibold text-sand-900">Marisol A.</div>
-                <div className="text-sm text-sand-500">Sent Sep 26 · expires Oct 10, 2026</div>
-                <div className="mt-3 flex gap-2"><Pill tone="teal">Intake questionnaire</Pill><Pill tone="teal">10 documents to sign</Pill></div>
+                <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-base font-semibold text-sand-900">Marisol A.</span><span className="text-xs text-sand-500">Expires Oct 10, 2026</span></div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5"><Pill tone="teal">Intake questionnaire</Pill><Pill tone="teal">10 documents to sign</Pill></div>
               </div>
-              <p className="mt-6 text-sm text-sand-600 font-medium">First, let's confirm it's you. Choose one:</p>
-              <button onClick={() => setStep('verify-link')} className="mt-3 card flex w-full items-center gap-4 p-4 text-left hover:border-teal-300">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Link2 size={22} /></span>
-                <span className="flex-1"><span className="block font-semibold text-sand-900">Send me a secure link</span><span className="block text-sm text-sand-500">We'll email a one-tap link to m•••••@example.com</span></span>
-              </button>
-              <button onClick={() => setStep('verify-code')} className="mt-3 card flex w-full items-center gap-4 p-4 text-left hover:border-teal-300">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><KeyRound size={22} /></span>
-                <span className="flex-1"><span className="block font-semibold text-sand-900">Text me a 6-digit code</span><span className="block text-sm text-sand-500">To the phone ending in •0142</span></span>
-              </button>
-              <div className="mt-6 text-xs text-sand-500 leading-relaxed">
+              <p className="mt-5 text-sm font-medium text-sand-600">First, let's confirm it's you. Choose one:</p>
+              <div className="mt-2.5 space-y-2.5">
+                <button onClick={() => setStep('verify-link')} className="card flex w-full items-center gap-3.5 p-3.5 text-left hover:border-teal-300">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Link2 size={20} /></span>
+                  <span className="flex-1"><span className="block font-semibold text-sand-900">Send me a secure link</span><span className="block text-sm text-sand-500">Emailed to m•••••@example.com</span></span>
+                </button>
+                <button onClick={() => setStep('verify-code')} className="card flex w-full items-center gap-3.5 p-3.5 text-left hover:border-teal-300">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><KeyRound size={20} /></span>
+                  <span className="flex-1"><span className="block font-semibold text-sand-900">Text me a 6-digit code</span><span className="block text-sm text-sand-500">To the phone ending in •0142</span></span>
+                </button>
+              </div>
+              <div className="mt-6 text-xs leading-relaxed text-sand-500">
                 <ToConfirm>final sign-in method chosen by Carlos</ToConfirm>
-                <p className="mt-2">Both options are shown so the team can pick. Your answers are encrypted and only visible to your Helixona care team.</p>
+                <p className="mt-2">Your answers are encrypted and only visible to your Helixona care team.</p>
               </div>
             </>
           )}

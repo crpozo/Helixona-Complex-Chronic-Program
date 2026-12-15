@@ -3,10 +3,10 @@ import { useEffect, useRef, type ReactNode } from 'react'
 /** Patient routes render inside a phone frame on desktop; full-bleed on real phones. */
 export function PhoneFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex justify-center py-6 md:py-8">
+    <div className="flex justify-center md:py-8">
       <div className="relative w-full max-w-[420px] md:rounded-[2.6rem] md:border-[10px] md:border-sand-900 md:bg-sand-900 md:shadow-2xl">
         <div className="hidden md:block absolute left-1/2 top-0 z-10 h-6 w-32 -translate-x-1/2 rounded-b-2xl bg-sand-900" />
-        <div className="phone-scroll relative flex h-[min(860px,calc(100vh-120px))] min-h-[640px] flex-col overflow-y-auto bg-sand-50 md:rounded-[2rem]">
+        <div className="phone-scroll relative flex h-[100dvh] min-h-0 flex-col overflow-y-auto bg-sand-50 md:h-[min(860px,calc(100vh-120px))] md:min-h-[640px] md:rounded-[2rem]">
           {children}
         </div>
       </div>
