@@ -38,5 +38,3 @@ export const nav: NavItem[] = [
 const NAME_KEY = 'hlx-patient-name'
 export const givenName = (): string => { try { return (localStorage.getItem(NAME_KEY) ?? '').trim() } catch { return '' } }
 export const setGivenName = (n: string) => { try { const v = n.replace(/[^\p{L} '\-]/gu, '').trim().slice(0, 40); if (v) localStorage.setItem(NAME_KEY, v); else localStorage.removeItem(NAME_KEY) } catch { /* ignore */ } }
-/** First name shown on the sample patient's screens: the name the person gave, or the sample patient's. */
-export const patientFirstName = (): string => givenName() || (roles.find((r) => r.key === 'patient')?.person ?? '').split(' ')[0]

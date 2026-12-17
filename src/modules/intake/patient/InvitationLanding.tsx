@@ -1,4 +1,4 @@
-import { patientFirstName } from '../../shell/roles'
+import { givenName } from '../../shell/roles'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getPathway } from '../../../mock/questionnaire'
@@ -80,7 +80,7 @@ export default function InvitationLanding() {
             <div className="flex flex-1 flex-col text-center">
               <div className="my-auto">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-ok-100 text-ok-700"><ShieldCheck size={24} /></span>
-              <h2 className="mt-2.5 text-xl font-semibold text-sand-900">Welcome, {patientFirstName()}</h2>
+              <h2 className="mt-2.5 text-xl font-semibold text-sand-900">Welcome{givenName() && `, ${givenName()}`}</h2>
               <p className="mt-1 text-[15px] text-sand-600">You're verified. Here's what we'll do together:</p>
               <ol className="mt-6 space-y-3 text-left">
                 {[['Health questionnaire', getPathway() === 'chronic' ? 'Allow 45–90 minutes · save and return anytime' : 'Save and return anytime'], ['Upload documents', 'Insurance card, ID, medication list, recent labs'], ['Review and sign 10 consents', 'Takes about 15 minutes']].map(([t, d], i) => (

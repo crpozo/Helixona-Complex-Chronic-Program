@@ -1,4 +1,4 @@
-import { patientFirstName } from '../../shell/roles'
+import { givenName } from '../../shell/roles'
 import { Link } from 'react-router-dom'
 import { CalendarCheck, CheckCircle2, Mail, Stethoscope, UserRoundCheck } from 'lucide-react'
 import { PhoneFrame } from '../../../components/PhoneFrame'
@@ -8,7 +8,7 @@ export default function Submitted() {
     <PhoneFrame>
       <div className="flex flex-1 flex-col px-5 pt-16 pb-8">
         <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-ok-100 text-ok-700"><CheckCircle2 size={40} /></span>
-        <h1 className="mt-5 text-center font-display text-[28px] font-semibold text-sand-900">Thank you, {patientFirstName()}</h1>
+        <h1 className="mt-5 text-center font-display text-[28px] font-semibold text-sand-900">Thank you{givenName() && `, ${givenName()}`}</h1>
         <p className="mt-2 text-center text-sand-600">Your intake was submitted on <strong>{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</strong>. A copy of your signed documents is on its way to your email.</p>
 
         <div className="mt-8 eyebrow">What happens next</div>

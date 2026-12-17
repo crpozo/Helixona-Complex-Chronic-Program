@@ -1,4 +1,4 @@
-import { patientFirstName } from '../../shell/roles'
+import { givenName } from '../../shell/roles'
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { Droplet, Settings, MessageCircle, Activity, FolderUp, Watch, LineChart, ChevronRight, LayoutGrid, Pill as PillIcon, Flame, Zap, CalendarCheck, ClipboardList, CreditCard, FileCheck2, FileSignature, HeartPulse, Siren } from 'lucide-react'
@@ -57,7 +57,7 @@ export default function PatientHome() {
       </div>}
       <div className="px-5 pt-12 pb-8">
         <div className="flex items-center justify-between"><Wordmark size="sm" /><span className="flex items-center gap-2 text-xs text-sand-500">Marisol A.<Link to="/patient/settings" aria-label="Settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-sand-100 text-sand-700"><Settings size={17} /></Link></span></div>
-        <h1 className="mt-6 font-display text-[26px] font-semibold text-sand-900">Good evening, {patientFirstName()}</h1>
+        <h1 className="mt-6 font-display text-[26px] font-semibold text-sand-900">{new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'}{givenName() && `, ${givenName()}`}</h1>
         <p className="text-sand-600">{getPathway() === 'chronic' ? <>You're in <strong>A&P</strong>.</> : <>Your pathway: <strong>{pathwayLabel.optimization}</strong>. First visit not yet scheduled.</>}</p>
 
         <div className="card mt-5 overflow-hidden">
