@@ -8,7 +8,7 @@ import { patientSessions, useStore } from '../../../mock/store'
 import { patientMode, setPatientMode, useTracking } from '../../../mock/tracking'
 import { soliReply, speak, startListening, stopSpeaking, voiceUrl, type CheckinKey, type CheckinSummary, type Listener, type SoliAnswer, type SoliTurn } from '../../../lib/soliVoice'
 import { GREET, localAnswer, measures, newScript } from './soliScript'
-import { patientFirstName } from '../../shell/roles'
+import { givenName, setGivenName } from '../../shell/roles'
 
 /** Soli, the patient's AI companion. One voice conversation: Soli greets the patient, the patient says what she
  *  would like to do, and Soli helps (she recommends the daily check-in when it is not done and can do it by
@@ -37,7 +37,10 @@ export default function Assistant() {
   const busy = useRef(false)
   const soundRef = useRef(sound); soundRef.current = sound
   const live = useRef(true)
-  const name = patientFirstName()
+  // Soli never assumes who she is talking to: she uses the name the person gave, or none.
+  const [name, setName] = useState(givenName)
+  const nameRef = useRef(name); nameRef.current = name
+  const [draftName, setDraftName] = useState('')
   // Soli is woken up as soon as the screen opens: her greeting and voice are fetched ahead, and the microphone
   // stays locked until she is ready, so the patient never talks to a Soli that is still starting.
   const [ready, setReady] = useState(!voiceUrl())
@@ -47,7 +50,7 @@ export default function Assistant() {
     if (!voiceUrl()) return
     let on = true
     const limit = new Promise<null>((r) => setTimeout(() => r(null), 12000))
-    Promise.race([soliReply([{ role: 'user', text: GREET }], true, name).catch(() => null), limit]).then((a) => { if (on) { greeting.current = a; setReady(true) } })
+    Promise.race([soliReply([{ role: 'user', text: GREET }], true, nameRef.current).catch(() => null), limit]).then((a) => { if (on) { greeting.current = a; setReady(true) } })
     return () => { on = false }
   }, [])
   // Scroll only the phone's own scroll area. scrollIntoView also moved the page and the top bar out of view.
@@ -67,10 +70,10 @@ export default function Assistant() {
     try {
       if (!voiceUrl()) throw new Error('offline')
       if (said === GREET && greeting.current) { ans = greeting.current; greeting.current = null }
-      else ans = await soliReply(hist.current, soundRef.current, name)
+      else ans = await soliReply(hist.current, soundRef.current, nameRef.current)
     } catch {
       const s = patientSessions()[0]
-      const r = localAnswer(said, local.current, name, s ? `${s.what}, ${s.when}` : undefined); local.current = r.st; ans = r.ans
+      const r = localAnswer(said, local.current, nameRef.current, s ? `${s.what}, ${s.when}` : undefined); local.current = r.st; ans = r.ans
     }
     if (!live.current) return
     hist.current.push({ role: 'assistant', text: ans.text })
@@ -121,7 +124,7 @@ export default function Assistant() {
     setStarting(false)
     if (hist.current.length === 0) turn(GREET)
   }
-  const send = () => { const q = text.trim(); if (!q) return; setText(''); if (hist.current.length === 0) hist.current.push({ role: 'user', text: GREET }, { role: 'assistant', text: `Hello, ${name}.` }); turn(q) }
+  const send = () => { const q = text.trim(); if (!q) return; setText(''); if (hist.current.length === 0) hist.current.push({ role: 'user', text: GREET }, { role: 'assistant', text: 'Hello.' }); turn(q) }
 
   const talking = lines.length > 0 || !!partial || thinking
   const roomy = typeof window !== 'undefined' && (window.innerHeight >= 840 || window.matchMedia('(min-width: 768px)').matches)
@@ -138,10 +141,14 @@ export default function Assistant() {
       <div className="flex min-h-0 flex-1 flex-col px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {!talking && <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
           <CompanionOrb size={roomy ? 200 : 132} active={listening} />
-          <h1 className="mt-7 font-display text-[28px] font-semibold leading-tight text-sand-900">{hello}, <span className="text-[#a8843f]">{name}</span></h1>
+          <h1 className="mt-7 font-display text-[28px] font-semibold leading-tight text-sand-900">{hello}{name && <>, <span className="text-[#a8843f]">{name}</span></>}</h1>
           <div className="mt-1.5 flex items-center gap-1.5 text-sm text-sand-500"><span className={`h-1.5 w-1.5 rounded-full ${listening || speaking || thinking ? 'bg-[#a8843f]' : 'bg-sand-400'}`} />{state}</div>
           <button type="button" onClick={toggleMic} disabled={wait} aria-busy={wait} aria-pressed={listening} aria-label={wait ? 'Soli is getting ready' : listening ? 'Stop listening' : 'Talk to Soli'} className={`disabled:opacity-60 mt-4 flex h-[72px] w-[72px] items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{wait ? <Loader2 size={26} className="animate-spin" /> : <Mic size={28} />}</button>
           {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
+          {!name && <form onSubmit={(e) => { e.preventDefault(); const v = draftName.trim(); if (!v) return; setGivenName(v); greeting.current = null; setName(givenName()) }} className="mt-4 flex items-center gap-2">
+            <input value={draftName} onChange={(e) => setDraftName(e.target.value)} aria-label="What should Soli call you?" placeholder="What should Soli call you?" className="input h-9 w-48 py-1 text-center text-sm" />
+            <button type="submit" className="btn-ghost px-3 py-1.5 text-xs">Save</button>
+          </form>}
         </div>}
 
         {talking && <>

@@ -34,5 +34,9 @@ export const nav: NavItem[] = [
   { label: 'Dashboards', to: '/staff/dashboards', group: 'Reports', roles: ['karina', 'physician', 'admin'], module: 'System', phase: 3 },
 ]
 
-/** First name of the patient who is signed in. Screens and Soli take the name from here; it is never fixed in their text. */
-export const patientFirstName = (): string => (roles.find((r) => r.key === 'patient')?.person ?? '').split(' ')[0]
+/** The name the signed-in person gave ("What should I call you?"). Nothing is assumed: empty until they say it. */
+const NAME_KEY = 'hlx-patient-name'
+export const givenName = (): string => { try { return (localStorage.getItem(NAME_KEY) ?? '').trim() } catch { return '' } }
+export const setGivenName = (n: string) => { try { const v = n.replace(/[^\p{L} '\-]/gu, '').trim().slice(0, 40); if (v) localStorage.setItem(NAME_KEY, v); else localStorage.removeItem(NAME_KEY) } catch { /* ignore */ } }
+/** First name shown on the sample patient's screens: the name the person gave, or the sample patient's. */
+export const patientFirstName = (): string => givenName() || (roles.find((r) => r.key === 'patient')?.person ?? '').split(' ')[0]
