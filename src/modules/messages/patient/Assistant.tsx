@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, LayoutGrid, Loader2, Mic, MicOff, Minus, Phone, Plus, Send, Settings, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Check, LayoutGrid, Loader2, Mic, Minus, Phone, Plus, Send, Settings, Volume2, VolumeX } from 'lucide-react'
 import { PhoneFrame, PatientTopBar } from '../../../components/PhoneFrame'
 import { CLINIC_PHONE, officeOpen } from '../../../components/CallClinic'
 import { CompanionOrb } from '../../../components/CompanionOrb'
@@ -127,7 +127,7 @@ export default function Assistant() {
   const roomy = typeof window !== 'undefined' && (window.innerHeight >= 840 || window.matchMedia('(min-width: 768px)').matches)
   const hello = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' })()
   const wait = !ready || starting
-  const state = !ready ? 'Soli is getting ready…' : starting ? 'Connecting the microphone…' : speaking ? 'Soli is speaking' : thinking ? 'Soli is thinking…' : listening ? 'Listening… tap the mic when you are done' : lines.length ? 'Tap the mic to keep talking' : 'Tap the mic and Soli will say hello'
+  const state = !ready ? 'Soli is getting ready…' : starting ? 'Connecting the microphone…' : speaking ? 'Soli is speaking' : thinking ? 'Soli is thinking…' : listening ? 'Listening… tap the mic when you are done' : lines.length ? 'Tap the mic to keep talking' : 'Soli is ready · tap the microphone to talk'
   return (
     <PhoneFrame>
       <PatientTopBar title="Soli" back={patientMode() === 'companion' ? <Link to="/patient/settings" aria-label="Settings" className="btn-ghost px-2 py-1 text-sm"><Settings size={16} /></Link> : <Link to="/patient/home" className="btn-ghost px-2 py-1 text-sm"><ArrowLeft size={16} /></Link>}
@@ -140,7 +140,7 @@ export default function Assistant() {
           <CompanionOrb size={roomy ? 200 : 132} active={listening} />
           <h1 className="mt-7 font-display text-[28px] font-semibold leading-tight text-sand-900">{hello}, <span className="text-[#a8843f]">{name}</span></h1>
           <div className="mt-1.5 flex items-center gap-1.5 text-sm text-sand-500"><span className={`h-1.5 w-1.5 rounded-full ${listening || speaking || thinking ? 'bg-[#a8843f]' : 'bg-sand-400'}`} />{state}</div>
-          <button type="button" onClick={toggleMic} disabled={wait} aria-busy={wait} aria-pressed={listening} aria-label={wait ? 'Soli is getting ready' : listening ? 'Stop listening' : 'Talk to Soli'} className={`disabled:opacity-60 mt-4 flex h-[72px] w-[72px] items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{wait ? <Loader2 size={26} className="animate-spin" /> : listening ? <Mic size={28} /> : <MicOff size={28} />}</button>
+          <button type="button" onClick={toggleMic} disabled={wait} aria-busy={wait} aria-pressed={listening} aria-label={wait ? 'Soli is getting ready' : listening ? 'Stop listening' : 'Talk to Soli'} className={`disabled:opacity-60 mt-4 flex h-[72px] w-[72px] items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{wait ? <Loader2 size={26} className="animate-spin" /> : <Mic size={28} />}</button>
           {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
         </div>}
 
@@ -174,7 +174,7 @@ export default function Assistant() {
           <div ref={end} />
         </div>
           <div className="mt-1 flex shrink-0 flex-col items-center">
-            <button type="button" onClick={toggleMic} disabled={wait} aria-busy={wait} aria-pressed={listening} aria-label={wait ? 'Soli is getting ready' : listening ? 'Stop listening' : 'Talk to Soli'} className={`disabled:opacity-60 mt-1.5 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{wait ? <Loader2 size={22} className="animate-spin" /> : listening ? <Mic size={24} /> : <MicOff size={24} />}</button>
+            <button type="button" onClick={toggleMic} disabled={wait} aria-busy={wait} aria-pressed={listening} aria-label={wait ? 'Soli is getting ready' : listening ? 'Stop listening' : 'Talk to Soli'} className={`disabled:opacity-60 mt-1.5 flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition-colors ${listening ? 'border-teal-500 bg-teal-400 text-sand-900' : 'border-sand-200 bg-white text-sand-800'}`}>{wait ? <Loader2 size={22} className="animate-spin" /> : <Mic size={24} />}</button>
             {note && <p className="mt-2 text-center text-xs text-sand-600" role="status">{note}</p>}
           </div>
         </>}
