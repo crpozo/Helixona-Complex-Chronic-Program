@@ -17,8 +17,9 @@ export type CheckinKey = 'energy' | 'comfort' | 'clarity' | 'sleep' | 'digestion
 export interface CheckinSummary { scores: Record<CheckinKey, number | null>; details: Partial<Record<CheckinKey, string>> }
 export interface SoliAnswer { text: string; open: string | null; saved: boolean; audio: string | null; summary?: CheckinSummary | null }
 
-export async function soliReply(messages: SoliTurn[], voice: boolean): Promise<SoliAnswer> {
-  const r = await fetch(`${voiceUrl()}reply`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, voice }) })
+/** `name` is the first name of the patient who is signed in; the service never has a name of its own. */
+export async function soliReply(messages: SoliTurn[], voice: boolean, name: string): Promise<SoliAnswer> {
+  const r = await fetch(`${voiceUrl()}reply`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, voice, name }) })
   if (!r.ok) throw new Error(`reply ${r.status}`)
   return r.json()
 }
@@ -35,6 +36,8 @@ export async function startListening(o: { onPartial: (t: string) => void; onFina
   try { ctx = new Ctx({ sampleRate: 16000 }) } catch { ctx = new Ctx() }
   const ws = new WebSocket(`wss://streaming.assemblyai.com/v3/ws?sample_rate=${ctx.sampleRate}&encoding=pcm_s16le&token=${encodeURIComponent(token)}`)
   ws.binaryType = 'arraybuffer'
+  // The app is in English: steer the speech service to English so a misheard word is not written in another language.
+  ws.addEventListener('open', () => { try { ws.send(JSON.stringify({ type: 'UpdateConfiguration', language_codes: ['en'] })) } catch { /* ignore */ } })
   const src = ctx.createMediaStreamSource(stream)
   const proc = ctx.createScriptProcessor(2048, 1, 1)
   const quiet = ctx.createGain(); quiet.gain.value = 0

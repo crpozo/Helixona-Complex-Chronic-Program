@@ -33,3 +33,6 @@ export const nav: NavItem[] = [
   { label: 'Users & permissions', to: '/staff/admin/users', group: 'Admin setup', roles: ['admin'], module: 'System', phase: 1 },
   { label: 'Dashboards', to: '/staff/dashboards', group: 'Reports', roles: ['karina', 'physician', 'admin'], module: 'System', phase: 3 },
 ]
+
+/** First name of the patient who is signed in. Screens and Soli take the name from here; it is never fixed in their text. */
+export const patientFirstName = (): string => (roles.find((r) => r.key === 'patient')?.person ?? '').split(' ')[0]

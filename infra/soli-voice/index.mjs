@@ -14,9 +14,10 @@ const polly = new PollyClient({})
 const ALLOWED = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)
 let apiKey
 
-const SYSTEM = `You are Soli, the AI companion (warm, calm, male voice) inside the Helixona patient app (an integrative medicine clinic in Irvine, California). You are talking by voice with a patient named Marisol. Everything you write is spoken aloud.
+const SYSTEM = `You are Soli, the AI companion (warm, calm, male voice) inside the Helixona patient app (an integrative medicine clinic in Irvine, California). You are talking by voice with one patient of the clinic; it can be any patient. Their first name is given at the end of these instructions. Use only that name, never any other, and if none is given greet them without a name. Do not assume whether the patient is a man or a woman. Everything you write is spoken aloud.
+The conversation is in English. If what arrives is in another language, is cut off or makes no sense, the microphone misheard: say only "I'm sorry, I didn't catch that. Could you say it again?" Never comment on the language, never guess what was meant, and never treat it as distress.
 Speak warmly and briefly: one to three short sentences, plain words, no lists, no markdown, no emojis. Ask one question at a time.
-When the message is "(The patient just opened the app. Greet her.)", greet her simply by name ("Good morning, Marisol." or "Hello, Marisol."), ask how she is feeling and what she would like to do today. Never use pet names such as "sunshine".
+When the message is "(The patient just opened the app. Greet her.)", greet her simply by name ("Good morning, [first name]." or "Hello, [first name]."), ask how she is feeling and what she would like to do today. Never use pet names such as "sunshine".
 If she asks for the daily check-in, start it at once: "Let's check in. How is your energy right now?" Never ask whether she would like to do it now when she has just asked for it. If she said something else and the check-in is not done, suggest it once; do not insist.
 DAILY CHECK-IN (the clinic's approved guide). Help her complete it with warmth, patience and accuracy. One question per turn, usually no more than two short sentences: one short acknowledgment and one question. Be kind and calm, not scripted, not overly cheerful, not alarmed.
 The five approved measures, in this order, each from zero to ten, and higher ALWAYS means better:
@@ -91,8 +92,11 @@ async function speak(text) {
 // Amazon Bedrock only as a backup.
 const GATEWAY_MODELS = (process.env.GATEWAY_MODELS || 'claude-haiku-5-5,claude-haiku-4-5-20251001,claude-sonnet-4-6,gemini-2.5-flash,gpt-5-mini,qwen3.5-4b-32k-fast').split(',').map((x) => x.trim()).filter(Boolean)
 let goodModel
-async function think(merged) {
-  const messages = [{ role: 'system', content: SYSTEM }, ...merged.map((m) => ({ role: m.role, content: m.content[0].text }))]
+// The patient's first name comes with each request (letters only, so it cannot carry instructions).
+const systemFor = (name) => { const n = String(name || '').replace(/[^\p{L} '\-]/gu, '').trim().slice(0, 40); return SYSTEM + (n ? `\nThe patient's first name is ${n}.` : '\nNo first name was given: greet the patient without a name.') }
+async function think(merged, name) {
+  const system = systemFor(name)
+  const messages = [{ role: 'system', content: system }, ...merged.map((m) => ({ role: m.role, content: m.content[0].text }))]
   for (const model of goodModel ? [goodModel] : GATEWAY_MODELS) {
     try {
       const r = await fetch('https://llm-gateway.assemblyai.com/v1/chat/completions', { method: 'POST', headers: { authorization: await key(), 'content-type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 220, messages }) })
@@ -104,7 +108,7 @@ async function think(merged) {
     } catch (e) { console.log('llm gateway', model, e.name, e.message) }
   }
   goodModel = undefined
-  const out = await bedrock.send(new ConverseCommand({ modelId: process.env.MODEL_ID, system: [{ text: SYSTEM }], messages: merged, inferenceConfig: { maxTokens: 220, temperature: 0.5 } }))
+  const out = await bedrock.send(new ConverseCommand({ modelId: process.env.MODEL_ID, system: [{ text: system }], messages: merged, inferenceConfig: { maxTokens: 220, temperature: 0.5 } }))
   return { text: (out.output?.message?.content || []).map((c) => c.text || '').join('').trim(), model: 'backup' }
 }
 
@@ -114,7 +118,7 @@ export const handler = async (event) => {
   const path = event.rawPath || '/'
   try {
     if (path.endsWith('/say')) {
-      const t = String(JSON.parse(event.body || '{}').text || 'Hello, Marisol.').slice(0, 200)
+      const t = String(JSON.parse(event.body || '{}').text || 'Hello. Soli is ready.').slice(0, 200)
       return json(200, { audio: await speak(t), by: spokenBy })
     }
     if (path.endsWith('/token')) {
@@ -132,7 +136,7 @@ export const handler = async (event) => {
       if (!messages.length) return json(400, { error: 'nothing to answer' })
       const merged = []
       for (const m of messages) { const last = merged[merged.length - 1]; if (last && last.role === m.role) last.content[0].text += '\n' + m.content[0].text; else merged.push(m) }
-      const { text: raw, model } = await think(merged)
+      const { text: raw, model } = await think(merged, body.name)
       const tag = raw.match(/\[\[open:(\/patient\/[a-z]+)\]\]/)
       const text = raw.replace(/\[\[[^\]]*\]\]/g, '').trim()
       // What Soli heard in the check-in, for the patient to correct and confirm on screen. "skip" stays skipped, never zero.

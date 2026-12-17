@@ -33,10 +33,12 @@ const detailOf = (q: string) => { const t = q.replace(/\b(let'?s )?move on\b\.?/
 const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
 const yes = /\b(yes|yeah|yep|correct|right|sure|okay|ok|please|looks (good|right)|submit|confirm)\b/
 
-export function localAnswer(q: string, st: ScriptState, nextSession?: string): { ans: SoliAnswer; st: ScriptState } {
+export function localAnswer(q: string, st: ScriptState, name: string, nextSession?: string): { ans: SoliAnswer; st: ScriptState } {
   const l = q.toLowerCase()
   const say = (text: string, patch: Partial<ScriptState> = {}, extra: Partial<SoliAnswer> = {}) => ({ ans: { text, open: null, audio: null, saved: false, summary: null, ...extra }, st: { ...st, ...patch } })
-  if (q === GREET) return say(`${hello()}, Marisol. How are you feeling, and what would you like to do today?`)
+  if (q === GREET) return say(`${hello()}${name ? `, ${name}` : ''}. How are you feeling, and what would you like to do today?`)
+  // Words that are not English are the microphone mishearing, not something to answer.
+  if (/[^\x00-\x7F’‘“”…–—]/.test(q) && /[åäöøæéèñüß]/i.test(q)) return say("I'm sorry, I didn't catch that. Could you say it again?")
   if (/chest pain|can.?t breathe|trouble breathing|faint|emergency|hurt myself|kill myself/.test(l)) return say('Please call 911 now. I am an app and nobody is watching this conversation live.', { step: -1, phase: 'ask' })
 
   if (st.step >= 0) {
